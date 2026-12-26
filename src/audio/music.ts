@@ -1,175 +1,176 @@
 /**
- * Looping background music for the game.
+ * The soundtrack: an endless, shuffled playlist of the tracks in public/audio/music/.
  *
- * Music bank — every clip in public/audio/music/ is played as an infinite loop
- * and crossfades into the next when a new track is requested. Tracks are chosen
- * from a shuffled, non-repeating deck: pickNext() hands out a different random
- * track each time and only cycles back to one after every other track has been
- * used up (so no two consecutive games share a track). Mute is implemented at
- * the AudioContext level so all sources pause with their position preserved.
+ * scripts/extend-music.py ends every track in OVERLAP seconds of echoes and opens it with a
+ * muffled swell. A transition is therefore a plain overlap: the next track starts on the beat
+ * where the echoes begin. A new match skips ahead with a short fade instead. Only the current
+ * and the next track are held in memory.
  */
-/** Music assets have been removed; add replacement filenames here when ready. */
-const TRACKS: readonly string[] = [];
-const CROSSFADE = 1.2;              // seconds, head-to-tail blend between tracks
-type TrackIndex = number;          // index into TRACKS by full filename
+export const TRACKS: readonly string[] = [
+  'jungle-55616', 'jungle-61638', 'jungle-72571', 'jungle-81939',
+  'jungle-8226', 'jungle-90021', 'jungle-90470', 'jungle-93460',
+];
+/** Seconds two tracks share; TAIL in scripts/extend-music.py. */
+export const OVERLAP = 4.5;
+/** Fade-out of a track that is cut short, seconds. */
+export const SKIP_FADE = 1.6;
+/** A lowpass this high changes nothing. */
+export const OPEN = 20000;
+
+interface Voice {
+  name: string;
+  buffer: AudioBuffer;
+  source: AudioBufferSourceNode;
+  gain: GainNode;
+  startsAt: number;
+}
 
 export class Music {
-   current: TrackIndex = -1;        // last track played, or -1 before the first
-    /** Current mute state — drives ctx.suspend / resume. */
-    muted = false;
-    /** Master mix bus level (0..1). */
-    gain = 0.6;
+  /** No track could be loaded. The next match tries again. */
+  failed = false;
+  private ctx: AudioContext | null = null;
+  private tone: BiquadFilterNode | null = null;
+  private bus: GainNode | null = null;
+  private muted = false;
+  /** A match has asked for music. */
+  private wanted = false;
+  private loading = false;
+  private current: Voice | null = null;
+  private queued: Voice | null = null;
+  private deck: string[] = [];
+  private lastDealt = '';
+  private cutoff = OPEN;
+  private volume = 0;
 
-    private ctx: AudioContext | null = null;
-    private master: GainNode | null = null;
-    private buffers: (AudioBuffer | null)[] = [];
-    private source: AudioBufferSourceNode | null = null;
-    private voice: GainNode | null = null;
-    private loading: Promise<void> | null = null;
-     /** Remaining shuffles, most-recent at the top of the stack. */
-     private remaining: number[] = [];
+  /** Browsers only allow audio after a user gesture; call from one. */
+  unlock(): void {
+    if (!this.ctx) {
+      const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AC) { this.failed = true; return; }
+      this.ctx = new AC();
+      this.bus = this.ctx.createGain();
+      this.bus.gain.value = this.volume;
+      this.bus.connect(this.ctx.destination);
+      this.tone = this.ctx.createBiquadFilter();
+      this.tone.type = 'lowpass';
+      this.tone.frequency.value = this.cutoff;
+      this.tone.connect(this.bus);
+    }
+    if (!this.muted) void this.ctx.resume();
+  }
 
-    /**
-    * Ensure the context exists and buffers are ready. Called on a user gesture.
-      It also resumes the clock after a mute, but does NOT start a track — that
-      is pickNext()'s job, so a new game can request its own fresh track.
-    */
-   unlock(): void {
-       if (TRACKS.length === 0) return;
-       if (!this.ctx || !this.master) this.build();
-        void this.ensureLoaded().then(() => {
-          if (!this.muted && this.ctx?.state === 'suspended') void this.ctx.resume();
-        });
-     }
+  /** Move on to a fresh track: every match opens with its own. */
+  next(): void {
+    this.wanted = true;
+    this.failed = false;
+    if (!this.ctx || this.muted) return;      // Unmuting picks it up.
+    const now = this.ctx.currentTime;
+    if (this.current) this.fadeOut(this.current);
+    this.current = null;
+    if (this.queued) {
+      // Bring the next track forward, unless its transition is already under way.
+      const { name, buffer, startsAt } = this.queued;
+      if (startsAt > now) this.silence(this.queued);
+      this.current = startsAt > now ? this.begin(name, buffer, now + 0.05) : this.queued;
+      this.queued = null;
+    }
+    void this.enqueue();
+  }
 
-    /**
-     * Start the next random, non-repeating track and crossfade into it. This is
-      what a new game calls; it advances the deck so no track repeats until the
-      whole bank has cycled through.
-    */
-   pickNext(): void {
-       void this.ensureLoaded().then(() => {
-         const index = this.nextIndex();
-          if (index >= 0) this.play(index);
-        });
-     }
+  /** Stop the clock, keeping every track's position. Nothing is downloaded while muted. */
+  setMuted(muted: boolean): void {
+    this.muted = muted;
+    if (!this.ctx) return;
+    if (muted) { void this.ctx.suspend(); return; }
+    void this.ctx.resume();
+    if (this.wanted) void this.enqueue();
+  }
 
-    /** Switch to a specific track by name or index, crossfading from active. */
-   async start(nameOrIndex: string | number): Promise<boolean> {
-        await this.ensureLoaded();
-       const index = typeof nameOrIndex === 'string'
-          ? (TRACKS as readonly string[]).indexOf(nameOrIndex)
-         : nameOrIndex;
-        if (index < 0 || index >= TRACKS.length) return false;
-       return this.play(index);
-     }
+  /** Set the mix: muffled for a pause, a menu or slow motion, and as loud as the edition's effects allow. */
+  mood(cutoff: number, glide: number, volume: number): void {
+    this.cutoff = cutoff;
+    this.volume = volume;
+    if (!this.ctx) return;
+    this.tone!.frequency.setTargetAtTime(cutoff, this.ctx.currentTime, glide);
+    this.bus!.gain.setTargetAtTime(volume, this.ctx.currentTime, glide);
+  }
 
-    /** Toggle mute via ctx.suspend/resume, preserving each source's position. */
-   setMuted(muted: boolean): void {
-        this.muted = muted;
-        if (!this.ctx) return;
-         const state = this.ctx.state;
-         if (muted && state === 'running') void this.ctx.suspend();
-        else if (!muted && state !== 'running') void this.ctx.resume();
+  /** Load the next track and schedule it over the end of the current one. */
+  private async enqueue(): Promise<void> {
+    if (this.queued || this.loading) return;
+    this.loading = true;
+    const loaded = await this.load();
+    this.loading = false;
+    if (!loaded) { this.failed = !this.current; return; }
+    const now = this.ctx!.currentTime + 0.05;
+    const { current } = this;
+    if (current) {
+      const handover = current.startsAt + current.buffer.duration - OVERLAP;
+      this.queued = this.begin(loaded.name, loaded.buffer, Math.max(now, handover));
+      return;
+    }
+    this.current = this.begin(loaded.name, loaded.buffer, now);
+    void this.enqueue();
+  }
+
+  /** The next track that downloads and decodes, or null if none of them do. */
+  private async load(): Promise<{ name: string; buffer: AudioBuffer } | null> {
+    for (let attempt = 0; attempt < TRACKS.length; attempt++) {
+      const name = this.deal();
+      try {
+        const response = await fetch(`${import.meta.env.BASE_URL}audio/music/${name}.mp3`);
+        if (!response.ok) continue;
+        return { name, buffer: await this.ctx!.decodeAudioData(await response.arrayBuffer()) };
+      } catch {
+        // Try the next one.
       }
+    }
+    return null;
+  }
 
-    /** Pop the next index from a shuffled, non-repeating deck that skips
-     * buffers that failed to decode; reshuffles when the deck runs dry. */
-   private nextIndex(): number {
-       let attempts = 0;
-        while (attempts++ < TRACKS.length * 2) {
-         if (this.remaining.length === 0) this.shuffleDeck();
-          const idx = this.remaining.pop()!;
-           // Skip clips that couldn't be decoded (e.g. a transient fetch failure).
-           if (this.buffers[idx]) return idx;
-        }
-        return -1;                 // nothing decodable yet — caller does nothing
+  /** Every track once in random order, then again, never the same one twice in a row. */
+  private deal(): string {
+    if (this.deck.length === 0) {
+      this.deck = [...TRACKS];
+      for (let i = this.deck.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [this.deck[i], this.deck[j]] = [this.deck[j], this.deck[i]];
       }
+      if (this.deck.at(-1) === this.lastDealt) this.deck.unshift(this.deck.pop()!);
+    }
+    return this.lastDealt = this.deck.pop()!;
+  }
 
-     /** Fill the remaining deck with a Fisher-Yates shuffle of all indices. */
-   private shuffleDeck(): void {
-        const deck = TRACKS.map((_, i) => i);
-        for (let i = deck.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-            [deck[i], deck[j]] = [deck[j], deck[i]];
-         }
-        this.remaining = deck;
-      }
+  private begin(name: string, buffer: AudioBuffer, startsAt: number): Voice {
+    const ctx = this.ctx!, source = ctx.createBufferSource(), gain = ctx.createGain();
+    source.buffer = buffer;
+    source.connect(gain).connect(this.tone!);
+    source.start(startsAt);
+    const voice: Voice = { name, buffer, source, gain, startsAt };
+    source.onended = () => this.ended(voice);
+    return voice;
+  }
 
-     /** Build the AudioContext on first demand (lazy — avoids autoplay warnings). */
-   private build(): void {
-       const AC: typeof AudioContext | undefined = window.AudioContext
-            ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-          if (!AC) return;
-        this.ctx = new AC();
-         const master = this.ctx.createGain();
-          master.gain.value = this.gain;
-          master.connect(this.ctx.destination);
-         this.master = master;
-      }
+  private ended(voice: Voice): void {
+    voice.source.disconnect();
+    voice.gain.disconnect();
+    if (voice !== this.current) return;       // Faded out by next().
+    this.current = this.queued;
+    this.queued = null;
+    void this.enqueue();
+  }
 
-    /** Load every clip buffer exactly once via decodeAudioData. */
-   private async ensureLoaded(): Promise<void> {
-       if (TRACKS.length === 0) return;
-       if (this.loading) { await this.loading; return; }
-        if (!this.ctx || !this.master) this.build();
-        const ctx = this.ctx;
-          if (!ctx) return;
-         this.buffers.length = TRACKS.length;
-           this.loading = Promise.all(
-             TRACKS.map(async (name, i) => {
-               try {
-                    const response = await fetch(`${import.meta.env.BASE_URL}audio/music/${name}`);
-                  if (!response.ok) return;
-                 this.buffers[i] = await ctx.decodeAudioData(await response.arrayBuffer());
-                } catch {
-                    // Keep the slot null — nextIndex() skips it instead of failing.
-                }
-              }),
-            ).then(() => undefined);
-          await this.loading;
-        }
+  private fadeOut({ source, gain }: Voice): void {
+    const now = this.ctx!.currentTime;
+    gain.gain.setValueAtTime(1, now);
+    gain.gain.linearRampToValueAtTime(0, now + SKIP_FADE);
+    source.stop(now + SKIP_FADE);
+  }
 
-      /** Crossfade a new looping source into the shared master bus. */
-   private play(index: TrackIndex): boolean {
-        if (index < 0 || index >= TRACKS.length) return false;
-         const buffer = this.buffers[index];
-          if (!buffer || !this.ctx || !this.master) return false;
-
-           // Fade out whatever is looping now and let the tail ring out.
-           if (this.source && this.voice) {
-             const t0 = this.ctx.currentTime;
-              const oldSrc = this.source;
-               const oldVoice = this.voice;
-             oldVoice.gain.cancelScheduledValues(t0);
-            oldVoice.gain.setValueAtTime(oldVoice.gain.value, t0)
-                .linearRampToValueAtTime(0.0001, t0 + CROSSFADE);
-            oldSrc.onended = () => {
-               try { oldSrc.disconnect(); } catch { /* already gone */ }
-              try { oldVoice.disconnect(); } catch { /* already gone */ }
-             };
-            oldSrc.stop(t0 + CROSSFADE + 0.1);
-            this.source = null;
-            this.voice = null;
-           }
-
-         const ctx = this.ctx;
-          const master = this.master;
-          const src = ctx.createBufferSource();
-           src.buffer = buffer;
-            src.loop = true;             // infinite loop — no perfect seam required
-         const voice = ctx.createGain();
-          voice.gain.value = 0.0001;
-          src.connect(voice).connect(master);
-
-          const t = ctx.currentTime;
-          voice.gain.setValueAtTime(0.0001, t)
-             .linearRampToValueAtTime(this.gain, t + CROSSFADE);
-        try { src.start(t); } catch { /* start() may throw if the ctx is closed */ }
-
-         this.source = src;
-          this.voice = voice;
-          this.current = index;
-          return true;
-      }
+  private silence({ source, gain }: Voice): void {
+    source.onended = null;
+    source.stop();
+    source.disconnect();
+    gain.disconnect();
+  }
 }

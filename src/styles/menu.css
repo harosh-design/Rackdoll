@@ -28,13 +28,29 @@
   letter-spacing: 0.015em; text-shadow: 3px 5px 0 #080813; -webkit-text-stroke: 1px #1a1520;
 }
 .lobby-head .sub { margin-top: 12px; color: #d7cad7; font-size: clamp(12px, 1vw, 15px); }
+/* Text that is only true in one of the two versions. */
+[data-edition='hellfire'] [data-only='classic'], :root:not([data-edition='hellfire']) [data-only='hellfire'] { display: none !important; }
+/* Classic | Hellfire. */
+.edition-switch { display: inline-flex; gap: 3px; margin-top: clamp(12px, 1.8vh, 18px); padding: 3px; background: #11101a; border: 2px solid #a99a8266; border-radius: 3px; }
+.edition-switch button {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 4px 16px; border: 0; border-radius: 1px;
+  background: transparent; color: #d7cad7; font: 700 13px/1 'Courier New', monospace; cursor: pointer;
+}
+.edition-switch svg { width: 14px; height: 14px; color: #e8743b; }
+.edition-switch button:hover { background: #ead6b41f; color: var(--paper); }
+.edition-switch button[aria-pressed='true'] { background: var(--gold); color: #21172b; }
+.edition-switch button[aria-pressed='true'] svg { color: #7c2413; }
+.edition-switch[aria-busy='true'] { opacity: 0.6; cursor: progress; }
 .lobby-sound { position: absolute; top: 22px; right: -36px; background: #161624b3; color: var(--paper); border-color: #a99a8266; }
 .lobby-content { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr) minmax(0, 1fr); gap: clamp(18px, 2.6vw, 46px); align-items: start; }
 .lobby-player { --player-color: var(--gold); min-width: 0; text-align: center; }
 .lobby-player-2 { --player-color: var(--sage); }
 .lobby-player-head p { margin: 0 0 7px; color: var(--player-color); font: 700 clamp(9px, 0.85vw, 13px)/1.4 'Courier New', monospace; text-transform: uppercase; letter-spacing: 0.03em; }
 .lobby-player-head h2 { color: var(--paper); font-size: clamp(33px, 3.6vw, 62px); line-height: 1; text-shadow: 2px 3px 0 var(--dark); }
-.lobby-character { width: 100%; height: min(32vh, 360px, 26vw); filter: drop-shadow(3px 5px 0 #09091377); }
+.lobby-character {
+  display: block; width: 100%; height: min(32vh, 360px, 26vw); margin-bottom: -4px;
+  object-fit: contain; object-position: center bottom; filter: drop-shadow(3px 5px 0 #09091377);
+}
 .lobby-controls {
   position: relative; padding: 22px 21px 17px; border: 2px solid var(--dark); border-top: 5px solid var(--player-color);
   color: #201b28; background-color: var(--paper); background-image: var(--paper-grain); background-size: 4px 5px, 7px 9px;
@@ -95,16 +111,16 @@
 .lobby .map-option .mode-cap { padding: 0 9px; font-family: 'Courier New', monospace; }
 .map-selected { position: absolute; top: 6px; right: 6px; display: none; place-items: center; width: 24px; height: 24px; border: 1.5px solid var(--dark); background: var(--sage); color: #233726; box-shadow: 1px 2px 0 var(--dark); font: 700 18px/1 'Courier New', monospace; }
 .map-option[aria-pressed='true'] .map-selected { display: grid; }
-.menu-portrait { display: block; width: 43px; height: 43px; background-repeat: no-repeat; background-size: 400% 400%; background-position: left top; flex: none; }
-.portrait-masked { background-image: url('/art/horror/masked.webp'); }
-.portrait-skeleton { background-image: url('/art/horror/skeleton.webp'); }
+.menu-portrait { display: block; width: 43px; height: 43px; background-repeat: no-repeat; background-size: contain; background-position: center; flex: none; }
+.portrait-sol { background-image: url('/art/beach/sol-face.png'); }
+.portrait-kai { background-image: url('/art/beach/kai-face.png'); }
 .lobby .match-modes { gap: 10px; }
 .lobby .match-modes .mode { flex-direction: row; align-items: center; gap: 9px; padding: 14px 10px; min-height: 82px; }
 .lobby .mode-copy { display: grid; gap: 5px; min-width: 0; }
 .lobby .mode-title { font-size: clamp(11px, 0.95vw, 15px); font-weight: 800; }
 .mode-duo { display: flex; width: 48px; flex: none; }
-.mode-duo .menu-portrait { width: 32px; height: 36px; }
-.mode-duo .menu-portrait + .menu-portrait { margin-left: -16px; transform: rotate(9deg); }
+.mode-duo .menu-portrait { width: 28px; height: 32px; }
+.mode-duo .menu-portrait + .menu-portrait { margin-left: -8px; transform: rotate(9deg); }
 .lobby .mode-puppet { width: 34px; height: 40px; object-fit: contain; transform: rotate(8deg); }
 .lobby-tip { display: flex; justify-content: center; align-items: center; gap: 14px; margin: 0; color: #cbbbd1; font: 11px/1.6 'Courier New', monospace; }
 .lobby-tip img { width: 32px; height: 39px; object-fit: contain; transform: rotate(-8deg); }

@@ -172,6 +172,9 @@ export class AI {
   /** The plan this frame, for tests and debugging. */
   plan: ReturnPlan | null = null;
 
+  /** The gravity an unusual shot flies under, m/s², or null for the world's own. */
+  flightGravity: number | null = null;
+
   private readonly computer: Player;
   private readonly ball: Ball;
   private readonly serve: (p: Player) => void;
@@ -263,6 +266,12 @@ export class AI {
     }
     this.lastTargetX = plan.headX;
     this.execute(plan);
+  }
+
+  /** Misjudge the ball in flight by this much, m/s; it fades like any other misread. */
+  misread(speed: number): void {
+    this.readBias = speed;
+    this.readClock = 0;
   }
 
   reset(): void {
@@ -729,17 +738,17 @@ export class AI {
    * guess at the ball's speed is off by readBias; the error fades as it
    * watches the ball come.
    */
-  private forecastFlight(position: Vec2Value, velocity: Vec2Value, maxFrames: number): BallSample[] {
+  private forecastFlight(position: Vec2Value, velocity: Vec2Value, maxFrames: number, gravity?: number): BallSample[] {
     const body = this.ball.body;
     return forecastBall(position, velocity, maxFrames, this.gravityScaleAt,
-      body.getWorld().getGravity().y, body.getLinearDamping(), body.getFixtureList()!.getRestitution());
+      gravity ?? body.getWorld().getGravity().y, body.getLinearDamping(), body.getFixtureList()!.getRestitution());
   }
 
   private forecast(): BallSample[] {
     const v = this.ball.velocity;
     const fade = clamp(1 - this.readClock / this.skill.readFrames, 0, 1);
     const read = Vec2(v.x + this.readBias * fade, v.y);
-    return this.forecastFlight(this.ball.position, read, BOT.horizonFrames);
+    return this.forecastFlight(this.ball.position, read, BOT.horizonFrames, this.flightGravity ?? undefined);
   }
 
   /** The ball's spin survives its flight (no damping); mirroring reverses it. */

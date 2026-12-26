@@ -8,6 +8,9 @@ export class Ball {
   /** 0 while in flight, otherwise the id of whoever holds it. */
   ballOfPlayer: 0 | 1 | 2 = 0;
   readonly radiusPx: number;
+  /** Speed limits, m/s. Only editions with faster shots raise them. */
+  maxVx: number = BALL.maxVx;
+  maxVy: number = BALL.maxVy;
 
   constructor(world: World, xPx = SPAWN_BALL_PX.x, yPx = SPAWN_BALL_PX.y) {
     this.radiusPx = BALL.radiusPx;
@@ -46,10 +49,10 @@ export class Ball {
   update(): void {
     const v = this.body.getLinearVelocity();
     let { x, y } = v;
-    if (y > BALL.maxVy) y = BALL.maxVy;
-    if (y < -BALL.maxVy) y = -BALL.maxVy;
-    if (x > BALL.maxVx) x = BALL.maxVx;
-    if (x < -BALL.maxVx) x = -BALL.maxVx;
+    if (y > this.maxVy) y = this.maxVy;
+    if (y < -this.maxVy) y = -this.maxVy;
+    if (x > this.maxVx) x = this.maxVx;
+    if (x < -this.maxVx) x = -this.maxVx;
     if (x !== v.x || y !== v.y) this.body.setLinearVelocity(Vec2(x, y));
   }
 

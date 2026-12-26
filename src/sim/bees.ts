@@ -92,6 +92,8 @@ export class Bees {
   /** Bees popped in the last `BEES.popFrames`, for the renderer. */
   readonly pops: BeePop[] = [];
   launches = 0;
+  /** Scales the wait between launches; 1 is the classic pace. */
+  intervalScale = 1;
   private playFrames = 0;
   private nextLaunchAt: number = BEES.firstFrames;
   private readonly upcoming: PowerId[] = [];
@@ -123,7 +125,7 @@ export class Bees {
       if (this.playFrames >= this.nextLaunchAt && this.bees.length < BEES.maxAlive) {
         this.spawn(this.nextKind());
         const { min, max } = BEES.intervalFrames;
-        this.nextLaunchAt = this.playFrames + min + Math.floor(this.random() * (max - min + 1));
+        this.nextLaunchAt = this.playFrames + Math.round((min + Math.floor(this.random() * (max - min + 1))) * this.intervalScale);
       }
     }
 

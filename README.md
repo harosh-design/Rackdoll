@@ -7,9 +7,12 @@ which were read out of the original's own AS3 bytecode.
 All project code and documentation must be written in English. See
 [`AGENTS.md`](AGENTS.md) for the project language policy.
 
-The game uses a shared [pencil horror-comic art direction](docs/HORROR-COMIC-ART.md):
-a masked player in an ochre coat, a skeleton in plum shorts, and four maps:
-Graveyard, Crematorium, Dead Circus, and Tomb. On Graveyard, the moon moves smoothly across the
+Sol wears a red sports bikini and Kai wears turquoise swim briefs. These
+beach volleyball players compete on four [horror-comic courts](docs/HORROR-COMIC-ART.md)
+called Graveyard, Crematorium, Dead Circus, and Tomb. Both editions use the same
+13-part athletes and keep the original collision shapes and joint limits.
+
+On Graveyard, the moon moves smoothly across the
 sky along the upper half of an ellipse, taking five minutes to cross and
 easing into each return pass. It and the black silhouettes use subtle
 line-boil animation; coarse cached procedural paper grain overlays the
@@ -32,10 +35,10 @@ The two wall buttons use five side-view gravestone designs without crosses or
 pedestals. Each side gets a different random design per match, with no immediate
 repeat on that side. The carvings face inward and retain press, flash and active
 lifetime feedback.
-The fullscreen start menu places The Mask and its controls on the left and
-Bones and its controls on the right. Map and mode choices sit between
+The fullscreen start menu places Sol and her controls on the left and
+Kai and his controls on the right. Map and mode choices sit between
 them, above a centered **Start match** button. Illustrated graveyard scenery,
-paper control cards and the game's own character cutouts match the court art.
+paper control cards and illustrated player portraits frame the setup.
 The start animation sends the players outward and reveals the arena; simulation
 and the serve clock begin only after the transition finishes. Reduced motion
 skips the animation. Compact screens keep Start visible while setup scrolls.
@@ -60,6 +63,23 @@ npm run dev        # play at http://localhost:5173
 npm test           # the spec's §17 checks, headless
 npm run build      # static site in dist/
 ```
+
+## Two versions: Classic and Hellfire
+
+The game ships in two versions that share the dolls, the maps, the controls and
+the physics engine:
+
+- **Classic** is the game described above. It is the default and plays exactly
+  as it did before Hellfire was added.
+- **Hellfire** is the loud one: rallies heat up and pay double, then triple,
+  touches fill a fury bar that buys a super move, every point explodes, and the
+  court is lit and set on fire by a WebGL 2 pipeline. See
+  [`docs/HELLFIRE.md`](docs/HELLFIRE.md) for its rules and how it is built.
+
+Switch with the **Classic / Hellfire** control under the title, or with
+**Restart in Hellfire / Classic** in the pause menu, which starts the match
+over. The choice is remembered in the browser. Adding `?edition=hellfire` or
+`?edition=classic` to the address opens that version directly.
 
 ## GitHub Pages
 
@@ -115,8 +135,10 @@ src/sim/        the game — no DOM anywhere, runs headless
   world.ts      one frame in the original's exact order (§3)
 src/render/     canvas renderer at the original's 0.56 world scale + interpolation
 src/input/      physical-key mapping to the original's raw key codes
-src/audio/      Stable Audio 3 sample playback with procedural fallback
-public/audio/   generated sound effects (Ogg Vorbis)
+src/audio/      Stable Audio 3 sample playback with procedural fallback; the music playlist
+public/audio/   generated sound effects (Ogg Vorbis) and music (MP3)
+music/          the short loops the music is made from
+scripts/        extend-music.py, which turns those loops into full tracks
 test/           the §17 build-order checks as assertions
 ```
 
@@ -366,10 +388,13 @@ code where it happens.
   power expiry, and match results. These longer cues retain their body and use
   subtle room reflections; held charges fade when cancelled or paused.
   Procedural cues cover the first moments while samples load
-  or if a file is unavailable. Background music is temporarily disabled while
-  replacement tracks are planned; sound effects keep playing.
-  **Render interpolation** blends the last two frames on high-refresh
-  displays. Neither touches the simulation.
+  or if a file is unavailable.
+- **Music** is a shuffled playlist of eight two-minute drum and bass tracks,
+  shared by both versions. Each track starts over the closing echoes of the
+  last, and every match opens with a new one. Pausing muffles it; **M** turns it
+  off. See [`public/audio/README.md`](public/audio/README.md) for adding tracks.
+- **Render interpolation** blends the last two frames on high-refresh
+  displays. Like the audio, it never touches the simulation.
 
 ## The hazard: deliberately reworked from §13
 

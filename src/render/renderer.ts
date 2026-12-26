@@ -16,7 +16,8 @@ import { SOLE_Y } from './dollArt';
 import { closedPoses, type PoseSource } from './dollPose';
 import type { Interpolator, Pose } from './interp';
 import { AmbientBackdrop } from './ambientBackdrop';
-import { drawHorrorBackground, drawHorrorPlayers, loadHorrorArt } from './horrorArt';
+import { drawAthletes, loadBeachArt } from './beachArt';
+import { drawHorrorBackground, loadHorrorArt } from './horrorArt';
 import { PencilGrain } from './pencilGrain';
 import { RUBBER_NET } from '../sim/centerObstacle';
 import { gameMap, type GameMapId } from '../sim/maps';
@@ -50,7 +51,7 @@ const partDef = (name: PartName) => PARTS.find((p) => p.name === name)!;
 const footHalfHeight = ((s) => (s.kind === 'box' ? s.hh : s.r))(partDef('FootLeft').shape);
 
 /** Where a standing doll's drawn soles are: the feet hang below the shin colliders. */
-const SOLES_PX = FLOOR_TOP_PX + SOLE_Y - footHalfHeight;
+export const SOLES_PX = FLOOR_TOP_PX + SOLE_Y - footHalfHeight;
 
 /**
  * HUD columns, stage px: the score panels flank the central queue caption
@@ -135,7 +136,7 @@ export class Renderer {
     this.ctx = canvas.getContext('2d', { alpha: false })!;
     this.backdrop = backdrop ? new AmbientBackdrop(backdrop) : null;
     this.resize();
-    this.ready = Promise.all([loadHorrorArt(), loadBallArt(), loadGraveArt(), loadChameleonArt(), this.mapScenery.load()]).then(() => {});
+    this.ready = Promise.all([loadHorrorArt(), loadBeachArt(), loadBallArt(), loadGraveArt(), loadChameleonArt(), this.mapScenery.load()]).then(() => {});
   }
 
   /** Called only for a new match; rounds and pauses retain their skins and weather. */
@@ -259,14 +260,14 @@ export class Renderer {
   }
 
   /** Draw the selected physical geometry, including bending. */
-  private drawCenterObstacle(ctx: CanvasRenderingContext2D, gw: GameWorld, interp: PoseSource, alpha: number): void {
+  drawCenterObstacle(ctx: CanvasRenderingContext2D, gw: GameWorld, interp: PoseSource, alpha: number, seconds = this.scenerySeconds): void {
     const obstacle = gw.centerObstacle;
     const x = COURT.net.x, top = COURT.net.y - COURT.net.hh;
     ctx.save(); ctx.strokeStyle = COMIC.ink; ctx.lineWidth = 1.6;
     if (obstacle.isSpike) {
       drawImpalingSpike(ctx, x, FLOOR_TOP_PX);
     } else if (obstacle.id === 'blower') {
-      drawSteamPipe(ctx, x, top, FLOOR_TOP_PX, this.reducedMotion.matches ? 0.6 : this.scenerySeconds);
+      drawSteamPipe(ctx, x, top, FLOOR_TOP_PX, this.reducedMotion.matches ? 0.6 : seconds);
     } else {
       const halfHeight = (RUBBER_NET.basePx - top) / RUBBER_NET.segments / 2;
       const points: Array<{ x: number; y: number }> = [{ x, y: RUBBER_NET.basePx }];
@@ -300,7 +301,7 @@ export class Renderer {
       if (scene.playerOpacity > 0) {
         const poses = closedPoses(frames, alpha, players, gw.ball.body);
         ctx.save(); ctx.globalAlpha = scene.playerOpacity;
-        drawHorrorPlayers(ctx, players, poses, alpha); ctx.restore();
+        drawAthletes(ctx, players, poses, alpha); ctx.restore();
       }
       drawTombGoal(ctx, gw.tomb, scene, this.ballSkinFor(gw));
       this.stageSpace(ctx);
@@ -318,7 +319,7 @@ export class Renderer {
     this.drawCenterObstacle(ctx, gw, interp, alpha);
     this.drawPrizeButtons(ctx, gw, now);
     this.drawFootMotion(ctx, gw, interp, now);
-    drawHorrorPlayers(ctx, players, interp, alpha);
+    drawAthletes(ctx, players, interp, alpha);
     this.drawPowerGlows(ctx, gw, interp, alpha);
     drawFamiliars(ctx, gw, now, alpha);
     this.drawBall(ctx, gw, interp, alpha);
@@ -685,7 +686,7 @@ export class Renderer {
     return { rgb, alpha: BALL_TINT.alpha * (t.previous ? 1 : k) };
   }
 
-  private ballArt(ctx: CanvasRenderingContext2D, pose: Pose, skin: BallSkin, tint?: { rgb: string; alpha: number } | null, deformation?: BallDeformation | null): void {
+  ballArt(ctx: CanvasRenderingContext2D, pose: Pose, skin: BallSkin, tint?: { rgb: string; alpha: number } | null, deformation?: BallDeformation | null): void {
     const r = BALL.radiusPx; ctx.save(); ctx.translate(pose.x, pose.y);
     if (deformation) {
       ctx.rotate(deformation.angle);
@@ -704,7 +705,7 @@ export class Renderer {
   }
 
   /** The fixed boundary shares the simulation's reach; only the inner waves move. */
-  private drawMagnetField(ctx: CanvasRenderingContext2D, e: Executer, interp: PoseSource, alpha: number): void {
+  drawMagnetField(ctx: CanvasRenderingContext2D, e: Executer, interp: PoseSource, alpha: number): void {
     const pose = interp.pose(e.body, alpha);
     const radius = MAGNET.fieldPx;
     const active = e.solid && e.knockbackFrames === 0;
@@ -742,7 +743,7 @@ export class Renderer {
     ctx.restore();
   }
 
-  private drawExecuter(ctx: CanvasRenderingContext2D, e: Executer, interp: PoseSource, alpha: number): void {
+  drawExecuter(ctx: CanvasRenderingContext2D, e: Executer, interp: PoseSource, alpha: number): void {
     const pose = interp.pose(e.body, alpha);
     const t = e.age + alpha;
     if (e.variant.id === 'slime') this.drawSlimeGlue(ctx, e, interp, alpha, t);
@@ -994,7 +995,7 @@ export class Renderer {
     ctx.restore(); drawHorrorProp(ctx, 'voodoo', 0, 0, 36, 46); ctx.restore();
   }
 
-  private drawExecuterIcon(ctx: CanvasRenderingContext2D, id: ExecuterId, size: number): void {
+  drawExecuterIcon(ctx: CanvasRenderingContext2D, id: ExecuterId, size: number): void {
     const k = size / (EXECUTER.radiusPx * 2.6);
     ctx.save();
     ctx.scale(k, k);
@@ -1013,7 +1014,7 @@ export class Renderer {
   }
 
   /** Gravestone artwork follows the original wall buttons' press, flash and lifetime. */
-  private drawPrizeButtons(ctx: CanvasRenderingContext2D, gw: GameWorld, now: number): void {
+  drawPrizeButtons(ctx: CanvasRenderingContext2D, gw: GameWorld, now: number): void {
     const skins = this.graveSkinsFor(gw);
     for (const b of gw.ground.prizeButtons) {
       const d = b.def, live = !b.armed, depth = buttonDepth(b, now);

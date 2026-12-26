@@ -1,6 +1,6 @@
 import { wirePhysicsPanel } from './debug/physicsPanel';
 import { loadPhysicsLibrary, type PresetStorage } from './debug/physicsPresets';
-import { Music } from './audio/music';
+import { Music, OPEN } from './audio/music';
 import { Sfx } from './audio/sfx';
 import { GameAudio } from './audio/gameAudio';
 import {
@@ -9,8 +9,9 @@ import {
 } from './input/bindings';
 import { bindKeyboard } from './input/keyboard';
 import { Interpolator } from './render/interp';
-import { drawMenuCharacter } from './render/menuArt';
 import { animateMatchStart } from './ui/matchTransition';
+import { EDITIONS, editionInfo, loadEdition, saveEdition, type Edition } from './edition';
+import type { Hellfire, HellfireWorld } from './hellfire';
 import { HUD_BAR, Renderer } from './render/renderer';
 import { WEATHER_OPTIONS } from './render/weather';
 import { BEE_FLIGHT } from './sim/bees';
@@ -19,7 +20,7 @@ import type { ControlAction } from './sim/control';
 import type { PointReason } from './sim/game';
 import type { PlayerId } from './sim/player';
 import { bodyTypeOf } from './sim/types';
-import { GameWorld } from './sim/world';
+import { GameWorld, type GameWorldOptions } from './sim/world';
 import { GAME_MAPS, MAP_STORAGE_KEY, gameMap, loadMapSelection } from './sim/maps';
 
 type Screen = 'menu' | 'starting' | 'playing' | 'paused' | 'over';
@@ -30,6 +31,7 @@ const FPS_STORAGE_KEY = 'rackdoll-show-fps';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $('game') as HTMLCanvasElement;
+const hellfireCanvas = $('hellfire') as HTMLCanvasElement;
 const fpsCounter = $('fps-counter');
 const overlays = { menu: $('menu'), pause: $('pause'), over: $('over') };
 
@@ -49,8 +51,8 @@ const interp = new Interpolator();
 const sfx = new Sfx();
 const gameAudio = new GameAudio(sfx);
 const music = new Music();
-/** Background music is disabled until replacement tracks are added. */
-const MUSIC_ENABLED = false;
+/** Classic's ball sounds are soft: much louder than this and the music buries them. */
+const MUSIC_VOLUME = 0.36;
 
 type Mode = '1p' | '2p' | 'cpu';
 let physicsStorage: PresetStorage | undefined;
@@ -65,6 +67,9 @@ const settings = {
   bindings: loadBindings(),
   showFps: loadFpsSetting(),
 };
+/** Which version is on the page. Hellfire's code is only fetched when someone picks it. */
+let edition: Edition = 'classic';
+let hellfire: Hellfire | null = null;
 let screen: Screen = 'menu';
 let capturing: { player: PlayerId; action: ControlAction } | null = null;
 let gw = createWorld(true);
@@ -110,18 +115,16 @@ function countRenderedFrame(now: number): void {
 const MUTE_KEY = 'rackdoll-muted';
 let muted = false;
 function applyMute(state: boolean): void {
-  state = MUSIC_ENABLED ? state : true;
   muted = state;
-  music.setMuted(state);         // suspend/resume the loop, keeping its position
+  music.setMuted(state || document.hidden);  // suspend/resume the playlist, keeping its position
+  hellfire?.audio.setMuted(state);
   document.documentElement.classList.toggle('muted', state);
   document.querySelectorAll<HTMLButtonElement>('.js-sound').forEach((b) => {
-    b.disabled = !MUSIC_ENABLED;
     b.setAttribute('aria-pressed', String(!state));
-    b.title = !MUSIC_ENABLED ? 'Music temporarily disabled' : state ? 'Music off (M)' : 'Music on (M)';
+    b.title = state ? 'Music off (M)' : 'Music on (M)';
   });
 }
 function toggleMute(): void {
-  if (!MUSIC_ENABLED) return;
   applyMute(!muted);
   try {
     localStorage.setItem(MUTE_KEY, muted ? '1' : '0');
@@ -129,6 +132,13 @@ function toggleMute(): void {
     // Mute still works for this session if storage is disabled.
   }
   showToast(muted ? 'Music off' : 'Music on', muted ? 'i-sound-off' : 'i-sound-on');
+}
+/** Classic's mix, by screen. Hellfire's audio sets its own while that edition is on. */
+function mixMusic(): void {
+  if (edition === 'hellfire') return;
+  if (screen === 'paused') music.mood(420, 0.12, MUSIC_VOLUME);
+  else if (screen === 'menu') music.mood(900, 0.4, MUSIC_VOLUME);
+  else music.mood(OPEN, 0.25, MUSIC_VOLUME);
 }
 function loadMuted(): boolean {
   try {
@@ -152,7 +162,7 @@ function showToast(text: string, icon: string): void {
 // ---------------------------------------------------------------------------
 
 function createWorld(demo = false): GameWorld {
-  const w = new GameWorld({
+  const options: GameWorldOptions = {
     singlePlayer: demo ? true : settings.mode === '1p',
     botVsBot: !demo && settings.mode === 'cpu',
     level: settings.level,
@@ -167,7 +177,8 @@ function createWorld(demo = false): GameWorld {
       onNewRound: () => { message = null; },
       onMatchOver: (winner) => onMatchOver(winner),
     },
-  });
+  };
+  const w = edition === 'hellfire' && hellfire ? hellfire.createWorld(options) : new GameWorld(options);
   hookSounds(w);
   gameAudio.reset(w);
   interp.reset();
@@ -179,25 +190,31 @@ function* allBodies(w: GameWorld) {
   for (let b = w.world.getBodyList(); b; b = b.getNext()) yield b;
 }
 
+/** The live match as a Hellfire one, while that edition is on. */
+function hellfireMatch(): { stage: Hellfire; match: HellfireWorld } | null {
+  return edition === 'hellfire' && hellfire ? { stage: hellfire, match: gw as HellfireWorld } : null;
+}
+
 function startMatch(): void {
   if (screen === 'starting') return;
   const fromMenu = screen === 'menu';
   sfx.unlock();
-  if (MUSIC_ENABLED) {
-    music.unlock();
-    music.pickNext();
-  }
+  music.unlock();
+  music.next();
+  if (edition === 'hellfire') hellfire?.audio.unlock();
   applyMute(muted);
   physicsPanel.close();
   gw = createWorld();
   renderer.startMatch(gw);
+  const burning = hellfireMatch();
+  burning?.stage.startMatch(burning.match);
   describeCourt();
   message = null;
   pendingHit = null;
   acc = 0;
   setScreen('starting');
   $('match-status').textContent = 'Starting match.';
-  const transition = animateMatchStart(fromMenu);
+  const transition = animateMatchStart(fromMenu, !burning);
   void transition.finished.then(() => {
     // No simulation or serve-clock time elapses behind the opening animation.
     acc = 0;
@@ -212,7 +229,7 @@ function describeCourt(): void {
   const map = gameMap(settings.map);
   const atmosphere = map.id === 'graveyard'
     ? WEATHER_OPTIONS.find(option => option.id === renderer.weatherId)!.label : map.atmosphere;
-  canvas.setAttribute('aria-label', `${map.label} volleyball court. ${map.obstacleLabel}. ${atmosphere}.`);
+  for (const court of [canvas, hellfireCanvas]) court.setAttribute('aria-label', `${map.label} volleyball court. ${map.obstacleLabel}. ${atmosphere}.`);
 }
 
 // ---------------------------------------------------------------------------
@@ -309,6 +326,7 @@ function setScreen(s: Screen): void {
   const leavingMenu = s === 'starting' && screen === 'menu';
   if (s === 'menu') $('menu').scrollTop = 0;
   screen = s;
+  mixMusic();
   resetFpsCounter();
   document.body.dataset.screen = s;
   overlays.menu.classList.toggle('show', s === 'menu' || leavingMenu);
@@ -333,7 +351,70 @@ function setScreen(s: Screen): void {
 /** Keep keys going to the game, never to a button that was last clicked. */
 function focusGame(): void {
   (document.activeElement as HTMLElement | null)?.blur();
-  canvas.focus({ preventScroll: true });
+  (edition === 'hellfire' ? hellfireCanvas : canvas).focus({ preventScroll: true });
+}
+
+// ---------------------------------------------------------------------------
+// Editions — Classic and Hellfire share settings, input and the lobby.
+// ---------------------------------------------------------------------------
+
+/** Swap the whole game between versions. Resolves false if Hellfire could not be loaded. */
+async function setEdition(next: Edition): Promise<boolean> {
+  const control = $('edition-switch');
+  if (next === 'hellfire' && !hellfire) {
+    control.setAttribute('aria-busy', 'true');
+    try {
+      const { Hellfire: Stage } = await import('./hellfire');
+      hellfireCanvas.hidden = false;
+      document.documentElement.dataset.edition = 'hellfire';
+      hellfire = new Stage(hellfireCanvas, $('hellfire-hud'), renderer, {
+        sideName, chargeKey: id => keyLabel(settings.bindings[id].serve),
+      }, music);
+    } catch (error) {
+      console.error(error);
+      hellfireCanvas.hidden = true;
+      delete document.documentElement.dataset.edition;
+      showToast('Hellfire could not load. Check your connection and try again.', 'i-ball');
+      return false;
+    } finally {
+      control.removeAttribute('aria-busy');
+    }
+  }
+  edition = next;
+  const burning = next === 'hellfire';
+  document.documentElement.dataset.edition = next;
+  hellfireCanvas.hidden = $('hellfire-hud').hidden = !burning;
+  if (!burning) hellfire?.audio.stop();
+  mixMusic();
+  const info = editionInfo(next), other = EDITIONS.find(e => e.id !== next)!;
+  $('edition-kicker').textContent = info.kicker;
+  $('edition-tagline').textContent = info.tagline;
+  $('switch-edition').textContent = `Restart in ${other.label}`;
+  document.querySelectorAll<HTMLButtonElement>('[data-edition-choice]').forEach(b => {
+    b.setAttribute('aria-pressed', String(b.dataset.editionChoice === next));
+  });
+  applyMute(loadMuted());
+  gw = createWorld(true);
+  return true;
+}
+
+function wireEditions(): void {
+  document.querySelectorAll<HTMLButtonElement>('[data-edition-choice]').forEach(button => {
+    button.addEventListener('click', () => {
+      const next = button.dataset.editionChoice as Edition;
+      if (screen !== 'menu' || next === edition || $('edition-switch').hasAttribute('aria-busy')) return;
+      void setEdition(next).then(done => { if (done) saveEdition(next, physicsStorage); });
+    });
+  });
+  $('switch-edition').addEventListener('click', () => {
+    if (screen !== 'paused') return;
+    const next: Edition = edition === 'classic' ? 'hellfire' : 'classic';
+    void setEdition(next).then(done => {
+      if (!done) return;
+      saveEdition(next, physicsStorage);
+      startMatch();
+    });
+  });
 }
 
 function togglePause(): void {
@@ -495,13 +576,6 @@ function wireMenu(): void {
   }
   void renderer.ready.then(() => {
     for (const [index, preview] of mapPreviews.entries()) renderer.drawMapPreview(preview, GAME_MAPS[index].id);
-    const drawCharacters = () => {
-      for (const player of [gw.p1, gw.p2]) {
-        drawMenuCharacter(document.querySelector<HTMLCanvasElement>(`[data-menu-player="${player.id}"]`)!, player);
-      }
-    };
-    drawCharacters();
-    new ResizeObserver(drawCharacters).observe($('menu'));
   });
   const syncMapDescription = () => {
     const map = gameMap(settings.map);
@@ -602,12 +676,13 @@ function wireMenu(): void {
       }
     } else if (e.code === 'KeyM') {
       toggleMute();              // M is reserved for mute — never assignable to a control
-    } else if (e.code === 'Enter' && screen === 'menu' && (e.target === document.body || e.target === canvas)) {
+    } else if (e.code === 'Enter' && screen === 'menu' && (e.target === document.body || e.target === canvas || e.target === hellfireCanvas)) {
       startMatch();
     }
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && screen === 'playing') setScreen('paused');
+    music.setMuted(muted || document.hidden);
   });
 }
 
@@ -636,6 +711,8 @@ function simFrame(): void {
   gw.reap();
   gameAudio.update(gw);
   interp.commit(allBodies(gw));
+  const burning = hellfireMatch();
+  burning?.stage.afterFrame(burning.match);
 
   gw.ground.prizeButtons.forEach((b, i) => {
     const [pressed, released] = buttons[i];
@@ -681,7 +758,10 @@ function tick(now: number): void {
   const dt = Math.min(0.25, (now - last) / 1000);
   last = now;
 
+  const burning = hellfireMatch();
   if (screen === 'menu') {
+    // Hellfire's arena smoulders behind its menu; Classic has painted scenery there.
+    burning?.stage.draw(burning.match, interp, { alpha: 1, running: true, attract: true });
     requestAnimationFrame(tick);
     return;
   }
@@ -697,7 +777,8 @@ function tick(now: number): void {
     if (n === 5) acc = 0; // too far behind (tab stalled): drop, don't spiral
   }
 
-  renderer.draw(gw, interp, running ? acc / FRAME : 1, {
+  if (burning) burning.stage.draw(burning.match, interp, { alpha: running ? acc / FRAME : 1, running: screen !== 'paused', attract: false });
+  else renderer.draw(gw, interp, running ? acc / FRAME : 1, {
     singlePlayer: gw.singlePlayer,
     paused: !running,
     message: screen === 'playing' || screen === 'paused' ? message : null,
@@ -722,6 +803,7 @@ bindKeyboard(
 );
 
 wireMenu();
+wireEditions();
 $('debug-launch').addEventListener('click', () => gw.control.clear());
 const physicsPanel = wirePhysicsPanel(physicsLibrary, physicsStorage, settings => {
   gw.setPhysics(settings);
@@ -732,6 +814,8 @@ const physicsPanel = wirePhysicsPanel(physicsLibrary, physicsStorage, settings =
 });
 applyMute(loadMuted());
 setScreen('menu');
+const firstEdition = loadEdition(location.search, physicsStorage);
+if (firstEdition !== 'classic') void setEdition(firstEdition);
 new ResizeObserver(() => renderer.resize()).observe(canvas);
 new ResizeObserver(() => renderer.resize()).observe(backdrop);
 requestAnimationFrame(tick);
@@ -745,9 +829,17 @@ if (import.meta.env.DEV) {
     settings,
     physicsLibrary,
     sfx,
+    music,
+    get hellfire() { return hellfire; },
+    setEdition,
     advance(frames = 1, alpha = 1) {
-      for (let i = 0; i < frames; i++) simFrame();
-      renderer.draw(gw, interp, alpha, {
+      for (let i = 0; i < frames; i++) {
+        simFrame();
+        // Hellfire's effects run on elapsed time, so draw every frame of it.
+        const burning = hellfireMatch();
+        burning?.stage.renderer.step(burning.match, interp, { alpha, running: true, attract: false }, FRAME);
+      }
+      if (edition === 'classic') renderer.draw(gw, interp, alpha, {
         singlePlayer: gw.singlePlayer,
         message,
         messageTone,

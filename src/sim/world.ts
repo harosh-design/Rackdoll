@@ -11,7 +11,7 @@ import { Control, type KeyBindings } from './control';
 import { installContactListener, installContactTweaks, type ContactFlags } from './contacts';
 import { Executer, type ExecuterTuning } from './executer';
 import { ExecuterQueue, seededRandom, type ExecuterId, type ExecuterVariant } from './executerVariants';
-import { Game, type GameEvents } from './game';
+import { Game, type GameEvents, type PointReason } from './game';
 import { Ground } from './ground';
 import type { CenterObstacleId } from './centerObstacle';
 import { gameMap, mapForObstacle, type GameMapId } from './maps';
@@ -60,7 +60,7 @@ export interface GameWorldOptions {
   events?: GameEvents;
 }
 
-interface Strike {
+export interface Strike {
   frame: number;
   power: number;
   strength: number;
@@ -130,12 +130,12 @@ export class GameWorld {
   private readonly executerTuning?: Partial<ExecuterTuning>;
   private readonly contactIterations: number;
   private readonly executerRandom: () => number;
-  private readonly strikes: Record<PlayerId, Strike | null> = {
+  protected readonly strikes: Record<PlayerId, Strike | null> = {
     1: null, 2: null,
   };
   private counter: { framesLeft: number; direction: 1 | -1 } | null = null;
   private readonly aiCounterWindupFrames: Record<PlayerId, number> = { 1: 0, 2: 0 };
-  private readonly nextSwingFrame: Record<PlayerId, number> = { 1: 0, 2: 0 };
+  protected readonly nextSwingFrame: Record<PlayerId, number> = { 1: 0, 2: 0 };
 
   constructor(opts: GameWorldOptions = {}) {
     this.tuning = normalizePhysics(opts.physics);
@@ -177,12 +177,14 @@ export class GameWorld {
       onPoint: (winner, reason) => {
         this.strikes[1] = this.strikes[2] = null;
         this.counter = null;
+        this.pointScored(winner, reason);
         opts.events?.onPoint?.(winner, reason);
       },
       onBeforeNewRound: () => {
         this.centerObstacle.resetRound();
         // Release external grips before healing or moving any ragdoll parts.
         for (const e of this.executers) e.shakeOff();
+        this.roundEnding();
         opts.events?.onBeforeNewRound?.();
       },
       onNewRound: () => {
@@ -193,6 +195,7 @@ export class GameWorld {
         this.aiCounterWindupFrames[1] = this.aiCounterWindupFrames[2] = 0;
         // Every round starts with both hands' swing ready.
         this.nextSwingFrame[1] = this.nextSwingFrame[2] = 0;
+        this.roundStarted();
         opts.events?.onNewRound?.();
       },
       onResetMatch: () => {
@@ -300,7 +303,9 @@ export class GameWorld {
     this.canManeuver(player) && player.slide(direction);
 
   /** Execute an explicit flip, also used by the CPU's existing flip plans. */
-  flip = (player: Player, power = 1): boolean => {
+  flip = (player: Player, power = 1): boolean => this.startFlip(player, power);
+
+  protected startFlip(player: Player, power: number): boolean {
     if (!this.canSwing(player) || this.game.phase !== 'play' || this.ball.ballOfPlayer !== 0) return false;
     if (!player.flip()) return false;
     this.swingEffects[player.id] = { frame: this.frame, power };
@@ -309,9 +314,31 @@ export class GameWorld {
       origin: player.head.getWorldCenter().clone(),
       ballHit: false, opponentHit: false, hitExecuters: new Set(),
     };
-    this.nextSwingFrame[player.id] = this.frame + SWING.cooldownFrames;
+    this.nextSwingFrame[player.id] = this.frame + this.swingCooldownFrames;
     return true;
-  };
+  }
+
+  // Hooks for other editions. Every default is the classic behaviour.
+
+  /** Recovery after a flip, frames. */
+  protected get swingCooldownFrames(): number { return SWING.cooldownFrames; }
+  /** Physics seconds simulated by this frame. */
+  protected stepSeconds(): number {
+    return this.game.timeStep * (
+      this.game.phase === 'play' && this.control.isChargingSwing() ? CHARGE.windupTimeScale : 1
+    );
+  }
+  /** Tomb freezes the dolls for its own goal scene. */
+  protected get tombGoalScene(): boolean { return this.tomb !== undefined; }
+  protected tickTimers(): void { this.timers.step(); }
+  /** A flip's legs just met the ball. */
+  protected ballKicked(_id: PlayerId, _strike: Strike): void {}
+  protected pointScored(_winner: PlayerId, _reason: PointReason): void {}
+  /** Just before the dolls and the ball are reset. */
+  protected roundEnding(): void {}
+  protected roundStarted(): void {}
+  /** Two flips just clashed over the ball. */
+  protected flipsClashed(): void {}
 
   /**
    * §3 One frame, in the original's order. Input lands one step late because
@@ -320,10 +347,10 @@ export class GameWorld {
   step(): void {
     if (this.paused) return;
     this.game.tombFrame = this.frame;
-    if (this.tomb && this.game.phase !== 'play') {
+    if (this.tombGoalScene && this.game.phase !== 'play') {
       // The in-place goal scene replaces live physics during the two-second transition.
       // No controls or AI run above an exposed opening.
-      this.timers.step();
+      this.tickTimers();
       this.frame++;
       return;
     }
@@ -337,9 +364,7 @@ export class GameWorld {
     this.p2.tickSize();
 
     // 1. The physics. 1/28 s once per 30 fps frame (§1.3).
-    const dt = this.game.timeStep * (
-      this.game.phase === 'play' && this.control.isChargingSwing() ? CHARGE.windupTimeScale : 1
-    );
+    const dt = this.stepSeconds();
     this.applyFeather();
     this.applyAir();
     // Heavy hazards and the flexible net need extra iterations to keep their
@@ -377,8 +402,8 @@ export class GameWorld {
 
     // 4. Rules.
     this.game.update();
-    if (this.tomb && this.game.phase !== 'play') {
-      this.timers.step();
+    if (this.tombGoalScene && this.game.phase !== 'play') {
+      this.tickTimers();
       this.frame++;
       return;
     }
@@ -408,7 +433,7 @@ export class GameWorld {
     // 7. The ball's speed clamps, last.
     this.ball.update();
 
-    this.timers.step();
+    this.tickTimers();
     this.frame += 1;
   }
 
@@ -458,6 +483,7 @@ export class GameWorld {
       const scale = strike.strength;
       this.ball.body.setLinearVelocity(Vec2(sign * FLIP.kickSpeedX * scale, FLIP.kickSpeedY * scale));
       this.perfectEffects[contact.playerId] = { frame: this.frame, power: strike.power };
+      this.ballKicked(contact.playerId, strike);
     }
     if (contacts) contacts.length = 0;
 
@@ -539,6 +565,7 @@ export class GameWorld {
       : (left.strength > right.strength ? 1 : -1);
     this.counter = { framesLeft: SWING.counterHoldFrames, direction };
     this.counterEffect = { frame: this.frame, power: Math.max(left.power, right.power) };
+    this.flipsClashed();
     return true;
   }
 
@@ -641,7 +668,7 @@ export class GameWorld {
    * Updraft: a free ball over its holder's half falls at a
    * fraction of gravity, giving them longer to reach it. Set before the step.
    */
-  private applyFeather(): void {
+  protected applyFeather(): void {
     let scale = 1;
     if (this.game.phase === 'play' && this.ball.ballOfPlayer === 0 && !this.ball.held) {
       const owner = this.ball.position.x < LANDING_CENTRE_M ? this.p1 : this.p2;

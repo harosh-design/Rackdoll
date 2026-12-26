@@ -1,0 +1,262 @@
+/* Hellfire: the picture fills the window, and everything else is lettering on top of it. */
+[data-edition='hellfire'] {
+  --coal: #0b0611;
+  --bone: #f4e7cd;
+  --ash: #b9a6b4;
+  --hell: #ff6a1f;
+  --hell-hot: #ffd48a;
+  --ghost: #35d9a5;
+  --ghost-hot: #d2fff0;
+  --blood: #c0142f;
+  --hf-display: 'Grenze Gotisch Variable', 'Impact', serif;
+  --hf-text: 'Sofia Sans Extra Condensed Variable', 'Arial Narrow', sans-serif;
+}
+[data-edition='hellfire'] body { background: var(--coal); padding: 0; }
+[data-edition='hellfire'] #ambient-backdrop,
+[data-edition='hellfire'] #game,
+[data-edition='hellfire'] .stage-corners { display: none; }
+[data-edition='hellfire'] .stage {
+  position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; aspect-ratio: auto;
+  border-radius: 0; box-shadow: none; background: var(--coal); container-type: size;
+}
+[data-edition='hellfire'] body[data-screen='menu'] .stage { visibility: visible; }
+
+/* ---- Readouts ---------------------------------------------------------- */
+.hf-hud {
+  --u: clamp(9px, min(1.12cqw, 2.05cqh), 21px);
+  position: absolute; inset: 0; pointer-events: none; overflow: hidden;
+  color: var(--bone); font: 600 calc(1.5 * var(--u)) / 1.15 var(--hf-text); font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 0 #0b0611, 0 0 calc(0.5 * var(--u)) #0b0611cc;
+  transition: opacity 260ms ease;
+}
+.hf-hud p { margin: 0; }
+.hf-hud::before {
+  content: ''; position: absolute; inset: 0 0 auto; height: calc(13 * var(--u));
+  background: linear-gradient(#0b061199, #0b061152 48%, transparent);
+}
+body[data-screen='menu'] .hf-hud { opacity: 0; visibility: hidden; }
+
+.hf-side {
+  --team: var(--hell); --team-hot: var(--hell-hot);
+  position: absolute; top: calc(1.7 * var(--u)); width: calc(50% - 6.8 * var(--u) - var(--inset, 0px)); left: var(--inset, 0px);
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: calc(1.2 * var(--u)); align-items: start;
+}
+.hf-side-2 { --team: var(--ghost); --team-hot: var(--ghost-hot); left: auto; right: var(--inset, 0px); grid-template-columns: auto minmax(0, 1fr); text-align: right; }
+.hf-side-2 > :not(.hf-score) { grid-column: 2; }
+.hf-side-2 .hf-score { grid-column: 1; }
+.hf-who { display: flex; align-items: baseline; gap: calc(0.7 * var(--u)); }
+.hf-side-2 .hf-who { flex-direction: row-reverse; }
+.hf-who b { white-space: nowrap; font: 600 calc(2.35 * var(--u)) / 1 var(--hf-display); }
+.hf-who span { color: var(--ash); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hf-score {
+  grid-row: 1 / span 3; grid-column: 2; min-width: 1.05em; text-align: center; align-self: start;
+  font: 700 calc(6.6 * var(--u)) / 0.86 var(--hf-display); font-variant-numeric: lining-nums; color: var(--team-hot);
+  text-shadow: 0 0.04em 0 #0b0611, 0 0 0.28em color-mix(in srgb, var(--team) 65%, transparent);
+}
+/* The blade: fury is a sword drawn toward the middle of the court. */
+.hf-fury {
+  --fury: 0;
+  position: relative; height: calc(1.75 * var(--u)); margin-top: calc(0.55 * var(--u)); display: block;
+  background: #0b0611d0; clip-path: polygon(0 0, 100% 0, calc(100% - 1.5 * var(--u)) 100%, calc(0.5 * var(--u)) 100%);
+}
+.hf-side-2 .hf-fury { transform: scaleX(-1); }
+.hf-fury i {
+  position: absolute; inset: calc(0.22 * var(--u)); transform-origin: left; transform: scaleX(var(--fury));
+  background: linear-gradient(90deg, color-mix(in srgb, var(--team) 50%, #0b0611), var(--team) 70%, var(--team-hot));
+  transition: transform 220ms cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.hf-side[data-full='true'] .hf-fury i { background: linear-gradient(90deg, var(--team), var(--team-hot), var(--team)); background-size: 200% 100%; animation: hf-molten 0.9s linear infinite; }
+.hf-fury em {
+  position: absolute; inset: 0; display: grid; place-items: center start; padding: 0 calc(1.2 * var(--u));
+  font: 800 calc(1.45 * var(--u)) / 1 var(--hf-text); color: #150812; text-shadow: none; white-space: nowrap;
+}
+.hf-side-2 .hf-fury em { transform: scaleX(-1); place-items: center end; }
+.hf-under { display: flex; align-items: center; gap: calc(0.9 * var(--u)); margin-top: calc(0.6 * var(--u)); min-height: 1.2em; }
+.hf-side-2 .hf-under { flex-direction: row-reverse; }
+.hf-pips { display: flex; gap: calc(0.35 * var(--u)); }
+.hf-pips i { width: calc(0.85 * var(--u)); height: calc(0.85 * var(--u)); rotate: 45deg; background: #0b0611a8; box-shadow: inset 0 0 0 1px #f4e7cd66; transition: background-color 120ms; }
+.hf-pips i.on { background: var(--team-hot); box-shadow: 0 0 calc(0.8 * var(--u)) var(--team); }
+.hf-side[data-last='true'] .hf-pips i.on { background: #ff4058; box-shadow: 0 0 calc(0.9 * var(--u)) #ff2440; }
+.hf-status { color: var(--bone); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.hf-stake {
+  position: absolute; top: calc(1.2 * var(--u)); left: 50%; translate: -50%; width: calc(12 * var(--u)); text-align: center;
+  display: grid; justify-items: center; color: var(--stage-ink); --stage-ink: var(--bone); transition: color 300ms;
+}
+.hf-stake[data-level='1'] { --stage-ink: #ffcf9b; }
+.hf-stake[data-level='2'] { --stage-ink: #ff9d3f; }
+.hf-stake[data-level='3'] { --stage-ink: #ff4b26; }
+.hf-stake b { font: 800 calc(5 * var(--u)) / 0.8 var(--hf-display); font-variant-numeric: lining-nums; text-shadow: 0 0 0.3em color-mix(in srgb, var(--stage-ink) 60%, transparent), 0 0.05em 0 #0b0611; }
+.hf-stake[data-level='3'] b { animation: hf-throb 0.43s ease-in-out infinite alternate; }
+.hf-stake > span { font-weight: 700; font-size: calc(1.6 * var(--u)); margin-top: calc(0.35 * var(--u)); }
+.hf-heat { display: flex; gap: calc(0.3 * var(--u)); margin: calc(0.5 * var(--u)) 0 calc(0.4 * var(--u)); }
+.hf-heat i { --on: 0; width: calc(3 * var(--u)); height: calc(0.55 * var(--u)); transform: skewX(-24deg); background: linear-gradient(90deg, currentColor calc(var(--on) * 100%), #0b0611b0 0); }
+.hf-stake p { color: var(--bone); }
+.hf-stake::before { content: ''; position: absolute; z-index: -1; inset: calc(-3 * var(--u)) calc(-4 * var(--u)); background: radial-gradient(closest-side, #0b0611c7, #0b061180 55%, transparent); }
+.hf-serve {
+  position: absolute; top: calc(13.4 * var(--u)); left: 50%; translate: -50%; white-space: nowrap;
+  font: 600 calc(2.5 * var(--u)) / 1 var(--hf-display);
+}
+.hf-serve[data-late='true'] { color: #ff6d57; }
+.hf-next { position: absolute; left: calc(1.8 * var(--u)); bottom: calc(1.4 * var(--u)); color: var(--ash); }
+.hf-high { position: absolute; top: calc(11 * var(--u)); left: 0; }
+.hf-high i { position: absolute; left: calc(-0.8 * var(--u)); border: calc(0.8 * var(--u)) solid transparent; border-bottom: calc(1.3 * var(--u)) solid var(--bone); border-top: 0; }
+.hf-high span { position: absolute; top: calc(1.6 * var(--u)); translate: -50%; white-space: nowrap; }
+
+/* ---- The announcer ------------------------------------------------------ */
+.hf-call {
+  --team-hot: var(--bone); --team: #ff8a3a;
+  position: absolute; left: 50%; top: 30%; translate: -50% -50%; display: grid; justify-items: center; white-space: nowrap;
+}
+.hf-call[data-tone='1'] { --team: var(--hell); --team-hot: var(--hell-hot); }
+.hf-call[data-tone='2'] { --team: var(--ghost); --team-hot: var(--ghost-hot); }
+.hf-call b {
+  font: 800 calc(6.5 * var(--u)) / 0.82 var(--hf-display); letter-spacing: -0.02em; color: var(--team-hot); padding: 0.08em 0.1em;
+  -webkit-text-stroke: 0.045em #0b0611; paint-order: stroke fill;
+  text-shadow: 0 0.05em 0 #0b0611, 0 0 0.36em var(--team);
+  animation: hf-slam var(--hold) cubic-bezier(0.1, 0.9, 0.2, 1) both;
+}
+.hf-call[data-rank='2'] b { font-size: calc(5 * var(--u)); }
+.hf-call[data-rank='5'] b { font-size: calc(8 * var(--u)); }
+.hf-call[data-rank='8'] b { font-size: calc(10 * var(--u)); }
+.hf-call[data-rank='9'] b { font-size: calc(13 * var(--u)); }
+.hf-call span { font: 700 calc(2.6 * var(--u)) / 1.2 var(--hf-text); animation: hf-under var(--hold) ease-out both; }
+.hf-call span:empty { display: none; }
+@keyframes hf-slam {
+  0% { transform: scale(2.7) rotate(-5deg); opacity: 0; }
+  9% { transform: scale(0.94) rotate(-2deg); opacity: 1; }
+  14% { transform: scale(1.03) rotate(-2deg); }
+  20%, 78% { transform: scale(1) rotate(-2deg); opacity: 1; }
+  100% { transform: scale(1.06) rotate(-2deg); opacity: 0; }
+}
+@keyframes hf-under { 0%, 10% { transform: translateY(0.7em); opacity: 0; } 24%, 80% { transform: none; opacity: 1; } 100% { opacity: 0; } }
+@keyframes hf-molten { to { background-position: -200% 0; } }
+@keyframes hf-throb { to { transform: scale(1.09); } }
+
+/* ---- Buttons over the court ---------------------------------------------- */
+[data-edition='hellfire'] .hud-controls {
+  --u: clamp(1.3px, 0.18cqw, 2px);
+  top: auto; bottom: 10px; left: auto; right: 12px; transform: none; width: auto; height: auto; gap: 4px; opacity: 0.75; transition: opacity 160ms;
+}
+[data-edition='hellfire'] .hud-controls:is(:hover, :focus-within) { opacity: 1; }
+[data-edition='hellfire'] body[data-screen='menu'] .hud-controls { display: none; }
+[data-edition='hellfire'] .hud-btn { width: 40px; height: 36px; color: var(--bone); }
+[data-edition='hellfire'] .hud-btn svg { width: 19px; height: 19px; }
+[data-edition='hellfire'] .hud-btn:hover { background: #f4e7cd1f; color: #fff; }
+[data-edition='hellfire'] .fps-counter { top: auto; bottom: 14px; left: 50%; translate: -50%; border: 0; background: #0b0611a6; color: var(--bone); font: 700 15px/1.2 var(--hf-text); }
+[data-edition='hellfire'] .debug-launch { opacity: 0.6; background: #0b0611a6; color: var(--ash); border: 1px solid #f4e7cd2e; box-shadow: none; font: 600 16px/1.2 var(--hf-text); }
+[data-edition='hellfire'] body:not([data-screen='menu']) .debug-launch { opacity: 0; transition: opacity 160ms; }
+[data-edition='hellfire'] body .debug-launch:is(:hover, :focus-visible, [aria-expanded='true']) { opacity: 1; }
+
+/* ---- The lobby, in front of a burning arena -------------------------------- */
+[data-edition='hellfire'] #menu { background: none; color: var(--bone); }
+[data-edition='hellfire'] #menu::before {
+  background:
+    linear-gradient(90deg, #0b0611d6, #0b061150 27%, #0b061150 73%, #0b0611d6),
+    linear-gradient(#0b061199, transparent 34%, #0b061199);
+}
+[data-edition='hellfire'] .lobby {
+  --paper: var(--bone); --gold: var(--hell); --sage: var(--ghost); --dark: var(--coal); --paper-grain: none;
+  --slab: #150b1fd9; --slab-line: #f4e7cd2e;
+}
+[data-edition='hellfire'] .lobby-head .menu-kicker { font: 600 clamp(14px, 1.15vw, 18px)/1.3 var(--hf-text); letter-spacing: 0; text-transform: none; color: var(--ash); }
+[data-edition='hellfire'] .lobby-head h1 {
+  font: 700 clamp(46px, min(6.6vw, 10.4vh), 128px)/0.86 var(--hf-display); letter-spacing: -0.025em; text-transform: none; -webkit-text-stroke: 0; text-shadow: none;
+  padding-bottom: 0.08em; color: transparent; background: linear-gradient(#fff3d4 22%, #ffc35c 44%, #ff6a1f 64%, #b3122e 88%) text; -webkit-background-clip: text;
+  filter: drop-shadow(0 0.03em 0 #0b0611) drop-shadow(0 0 0.22em #ff5a1a8c);
+}
+[data-edition='hellfire'] .lobby-head .sub { font: 600 clamp(16px, 1.4vw, 21px)/1.3 var(--hf-text); color: var(--bone); margin-top: 4px; }
+[data-edition='hellfire'] .lobby-head { margin-bottom: clamp(14px, 2.2vh, 34px); }
+[data-edition='hellfire'] .edition-switch { margin-top: 10px; background: #0b0611b8; border-color: var(--slab-line); }
+[data-edition='hellfire'] .edition-switch button { font: 700 18px/1 var(--hf-text); padding-inline: 20px; }
+[data-edition='hellfire'] .edition-switch button[aria-pressed='true'] { background: linear-gradient(#ff8b32, #e8481a); color: #1a0710; }
+[data-edition='hellfire'] .lobby-section-title { font: 600 clamp(20px, 1.9vw, 28px)/1 var(--hf-display); letter-spacing: 0; text-transform: none; text-shadow: 0 0 10px var(--coal), 0 0 3px var(--coal); }
+[data-edition='hellfire'] .lobby-section-title::before, [data-edition='hellfire'] .lobby-section-title::after { background: #f4e7cd40; }
+[data-edition='hellfire'] .lobby-player-head p { font: 600 clamp(14px, 1.15vw, 18px)/1.2 var(--hf-text); letter-spacing: 0; text-transform: none; color: var(--player-color); margin-bottom: 2px; }
+[data-edition='hellfire'] .lobby-player-head h2 { font: 700 clamp(36px, 4.2vw, 70px)/0.95 var(--hf-display); letter-spacing: -0.02em; text-transform: none; text-shadow: 0 0 0.3em color-mix(in srgb, var(--player-color) 60%, transparent), 0 2px 0 var(--coal); }
+[data-edition='hellfire'] .lobby-character { height: min(28vh, 340px, 25vw); filter: drop-shadow(0 0 16px color-mix(in srgb, var(--player-color) 55%, transparent)); }
+[data-edition='hellfire'] .lobby-controls {
+  color: var(--bone); background: var(--slab); border: 1px solid var(--slab-line); border-top: 3px solid var(--player-color); box-shadow: 0 14px 40px #0b0611a6; transform: none;
+}
+[data-edition='hellfire'] .lobby-controls .badge { background: var(--player-color); color: #14080f; border: 0; box-shadow: none; transform: none; font: 800 16px/1 var(--hf-text); }
+[data-edition='hellfire'] .quick-keys dt { font: 600 clamp(15px, 1.25vw, 19px)/1.2 var(--hf-text); }
+[data-edition='hellfire'] .quick-keys .keycap { background: #f4e7cd14; color: var(--bone); border-color: #f4e7cd4d; }
+[data-edition='hellfire'] .quick-keys .keycap:hover { background: #f4e7cd2b; border-color: var(--bone); }
+[data-edition='hellfire'] .quick-keys .keycap.capturing { background: var(--player-color); color: #14080f; border-color: var(--bone); outline-color: var(--player-color); }
+[data-edition='hellfire'] .binding-hint { font: 500 15px/1.25 var(--hf-text); color: var(--ash); border-top-color: var(--slab-line); min-height: 2.6em; }
+[data-edition='hellfire'] .lobby-level { background: var(--slab); border-color: var(--slab-line); }
+[data-edition='hellfire'] .lobby-level :is(.label, .level-name, .hint) { font: 600 15px/1.25 var(--hf-text); letter-spacing: 0; text-transform: none; }
+[data-edition='hellfire'] .lobby-level .hint { color: var(--ash); font-weight: 500; }
+[data-edition='hellfire'] .lobby-level .seg-group { background: #0b061199; border-color: var(--slab-line); }
+[data-edition='hellfire'] .lobby-level .seg { font: 700 17px/1 var(--hf-text); color: var(--bone); }
+[data-edition='hellfire'] .lobby-level .seg[aria-pressed='true'] { background: var(--player-color); color: #14080f; box-shadow: none; }
+[data-edition='hellfire'] .lobby .mode { color: var(--bone); background: var(--slab); border: 1px solid var(--slab-line); box-shadow: 0 10px 30px #0b061180; }
+[data-edition='hellfire'] .lobby .mode:hover { background: #2a1430e6; border-color: #ff8b3299; box-shadow: 0 14px 34px #0b0611b3; }
+[data-edition='hellfire'] .lobby .mode[aria-pressed='true'] { background: linear-gradient(#3b1420ed, #240c1ced); border-color: var(--hell); box-shadow: 0 0 0 1px var(--hell), 0 0 34px #ff5a1a59; }
+[data-edition='hellfire'] .lobby .mode .mode-title { font: 700 clamp(18px, 1.5vw, 23px)/1.05 var(--hf-text); letter-spacing: 0; text-transform: none; color: var(--bone); }
+[data-edition='hellfire'] .lobby .map-option .mode-title { font: 700 clamp(18px, 1.68vw, 29px)/1 var(--hf-display); }
+[data-edition='hellfire'] .lobby .mode[aria-pressed='true'] .mode-title { color: var(--hell-hot); }
+[data-edition='hellfire'] .lobby .mode .mode-cap { font: 500 clamp(14px, 1.1vw, 16px)/1.2 var(--hf-text); color: var(--ash); }
+[data-edition='hellfire'] .map-preview { border-bottom: 1px solid var(--slab-line); filter: saturate(0.8) contrast(1.15) brightness(0.82); }
+[data-edition='hellfire'] .map-option[aria-pressed='true'] .map-preview { filter: none; }
+[data-edition='hellfire'] .map-selected { background: var(--hell); color: #14080f; border: 0; box-shadow: none; }
+[data-edition='hellfire'] .lobby-tip { font: 500 17px/1.3 var(--hf-text); color: var(--bone); text-shadow: 0 0 8px var(--coal), 0 0 3px var(--coal); }
+[data-edition='hellfire'] .lobby-foot #play {
+  font: 700 clamp(30px, 2.7vw, 44px)/1 var(--hf-display); letter-spacing: 0; text-transform: none; color: #1a0710; border: 0; border-radius: 0; box-shadow: none;
+  background: linear-gradient(100deg, #ff5a1a, #ffb648 45%, #ffe3a0 50%, #ffb648 55%, #ff5a1a) 0 0 / 220% 100%;
+  clip-path: polygon(3.4% 0, 100% 0, 96.6% 100%, 0 100%); animation: hf-molten 5s linear infinite; padding-block: 18px 20px;
+}
+[data-edition='hellfire'] .lobby-foot #play:hover { filter: brightness(1.12); }
+[data-edition='hellfire'] .lobby-foot #play:focus-visible { outline: none; box-shadow: inset 0 0 0 4px #1a0710; }
+[data-edition='hellfire'] .lobby-foot #play kbd { font: 700 16px/1.3 var(--hf-text); text-transform: none; border-color: #1a071080; }
+[data-edition='hellfire'] .lobby-ticket { font: 600 17px/1.2 var(--hf-text); letter-spacing: 0; text-transform: none; text-shadow: 0 0 6px var(--coal); }
+[data-edition='hellfire'] .lobby-links { font: 500 16px/1.4 var(--hf-text); color: var(--ash); text-shadow: 0 0 6px var(--coal); }
+[data-edition='hellfire'] .lobby-links button, [data-edition='hellfire'] .lobby-links kbd { font: 600 16px/1.3 var(--hf-text); color: var(--bone); }
+[data-edition='hellfire'] .lobby-links .fps-toggle { background: #0b0611a6; border-color: var(--slab-line); }
+[data-edition='hellfire'] .lobby-links .fps-toggle[aria-pressed='true'] { background: #4a1626; border-color: var(--hell); }
+[data-edition='hellfire'] .lobby-sound { background: #0b0611a6; border-color: var(--slab-line); box-shadow: none; }
+
+/* ---- Pause, results and help ------------------------------------------------ */
+[data-edition='hellfire'] .overlay:not(#menu) { background: #0b06118c; backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); }
+[data-edition='hellfire'] .card {
+  --panel: #170c21; --surface: #2a1833; --ink: var(--bone); --ink-soft: var(--ash); --ink-faint: #8f7b8c; --line: #f4e7cd2e; --line-strong: #f4e7cd4d; --hover: #f4e7cd14;
+  --key-bg: #f4e7cd14; --key-edge: #f4e7cd66; --track: #0b0611; --p1: var(--hell); --p2: var(--ghost);
+  color: var(--bone); background: #170c21f2; border: 1px solid var(--line); border-top: 3px solid var(--hell); box-shadow: 0 30px 90px #0b0611; font-family: var(--hf-text); font-size: 18px;
+}
+[data-edition='hellfire'] .card :is(.sub, .hint, p, li, .chip) { font-size: 18px; line-height: 1.35; }
+[data-edition='hellfire'] .card .eyebrow { font: 600 17px/1.2 var(--hf-text); letter-spacing: 0; text-transform: none; }
+[data-edition='hellfire'] .card h2 { font: 700 50px/0.95 var(--hf-display); letter-spacing: -0.02em; text-transform: none; }
+[data-edition='hellfire'] .card h3 { font: 600 27px/1.1 var(--hf-display); letter-spacing: 0; }
+[data-edition='hellfire'] .card .btn { font: 700 21px/1.1 var(--hf-text); color: var(--bone); background: #f4e7cd12; border: 1px solid var(--line-strong); box-shadow: none; }
+[data-edition='hellfire'] .card .btn:hover { background: #f4e7cd26; }
+[data-edition='hellfire'] .card .btn-primary { background: linear-gradient(#ff9a3d, #ee4f1c); border-color: transparent; color: #1a0710; }
+[data-edition='hellfire'] .card .btn-primary:hover { background: linear-gradient(#ffb257, #ff6229); }
+[data-edition='hellfire'] .card .btn-ghost { background: none; border-color: transparent; color: var(--ash); }
+[data-edition='hellfire'] .card .score b { font: 700 92px/0.9 var(--hf-display); }
+[data-edition='hellfire'] .card .score span { font: 600 18px/1.2 var(--hf-text); }
+[data-edition='hellfire'] .card .scoreline { border-color: var(--line); }
+[data-edition='hellfire'] .card .scoreline .dash { line-height: 83px; }
+[data-edition='hellfire'] .card .help h3 .num { background: var(--hell); color: #1a0710; border: 0; font: 800 18px/1 var(--hf-text); }
+[data-edition='hellfire'] .lobby-help { width: min(820px, calc(100% - 32px)); }
+[data-edition='hellfire'] .toast { background: #170c21; color: var(--bone); border: 1px solid #f4e7cd4d; box-shadow: none; font: 600 18px/1.2 var(--hf-text); }
+
+/* Upright phones: the fury bar gets the whole width, the score sits by the name. */
+@container (max-aspect-ratio: 4 / 5) {
+  .hf-hud { --inset: calc(1.8 * var(--u)) !important; }
+  .hf-side { row-gap: 0; align-items: center; }
+  .hf-side .hf-score { grid-row: 1; align-self: center; font-size: calc(4.4 * var(--u)); }
+  .hf-who b { font-size: calc(2.1 * var(--u)); }
+  .hf-who span { display: none; }
+  .hf-side .hf-fury, .hf-side .hf-under { grid-column: 1 / -1; }
+  .hf-heat i { width: calc(2.2 * var(--u)); }
+}
+@media (max-width: 760px) {
+  [data-edition='hellfire'] .lobby-character { height: clamp(132px, 19vh, 185px); }
+  [data-edition='hellfire'] .lobby-head h1 { font-size: clamp(40px, 12vw, 72px); }
+  [data-edition='hellfire'] .lobby-foot { background: linear-gradient(transparent, #0b0611f0 24%, #0b0611); }
+  [data-edition='hellfire'] .lobby .mode .mode-cap { font-size: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hf-call b, .hf-call span { animation: none; }
+  [data-edition='hellfire'] .lobby-foot #play { animation: none; }
+}

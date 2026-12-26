@@ -41,3 +41,21 @@ The pre-existing ball, point, and hazard cues keep their original files.
 Prompts, seeds, processing details, and measured durations are recorded in
 `event-pack-01.json`. Raw sources and a listening reel are kept locally in
 the ignored `output/audio-pack-01/` directory.
+
+## Music
+
+`music/` holds eight two-minute MP3s made from the 29–42 second loops in the
+repository's `music/` folder. The number in a file name is the loop's.
+`scripts/extend-music.py` splits a loop into drums, bass and the rest, cuts it on
+its bar lines and lays it out as a filtered intro, a long body, a breakdown, the
+body again and an outro. The last 4.5 seconds are echoes only; `src/audio/music.ts`
+starts the next track as they begin, so two tempos never overlap. Tracks are
+levelled to -16 LUFS.
+
+To add a loop:
+
+1. Put a 44.1 kHz WAV whose name ends in a number in `music/`.
+2. Add its tempo and its four-bar blocks to `TRACKS` in `scripts/extend-music.py`.
+3. Run `uv run scripts/extend-music.py <number>`. It needs uv and ffmpeg, and
+   downloads the separation model the first time.
+4. Add `jungle-<number>` to `TRACKS` in `src/audio/music.ts`.

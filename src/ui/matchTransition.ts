@@ -1,5 +1,5 @@
 /** Animate the menu away while the freshly created match stays frozen. */
-export function animateMatchStart(fromMenu: boolean): { finished: Promise<void>; cancel: () => void } {
+export function animateMatchStart(fromMenu: boolean, revealStage = true): { finished: Promise<void>; cancel: () => void } {
   const animations: Animation[] = [];
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const animate = (selector: string, frames: Keyframe[], duration: number, delay = 0) => {
@@ -21,7 +21,8 @@ export function animateMatchStart(fromMenu: boolean): { finished: Promise<void>;
     animate('#play', [{ transform: 'scale(1)' }, { transform: 'scale(1.04)', offset: 0.3 }, { transform: 'scale(0.98)' }], 400);
     animate('#menu', [{ opacity: 1 }, { opacity: 0 }], 500, 250);
   }
-  animate('#stage', [
+  // Hellfire's arena is already burning behind the menu.
+  if (revealStage) animate('#stage', [
     { opacity: 0, transform: 'scale(0.965)' },
     { opacity: 1, transform: 'scale(1)' },
   ], fromMenu ? 780 : 320, fromMenu ? 160 : 0);

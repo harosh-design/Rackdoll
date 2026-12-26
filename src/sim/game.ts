@@ -35,6 +35,8 @@ export class Game {
   campaignScore = 0;
   lastPointReason: PointReason | null = null;
   matchWinner: PlayerId | null = null;
+  /** What the current rally is worth. Always 1 in the classic rules. */
+  pointValue = 1;
 
   /** The current physics step — the goal replay runs at 0.005 (§3). */
   timeStep = TIME_STEP;
@@ -220,7 +222,7 @@ export class Game {
     this.phase = 'goal';
     this.win1 = winner === 1;
     this.lastPointReason = reason;
-    this.score[winner] += 1;
+    this.score[winner] += this.pointValue;
     this.tomb?.startTransition(this.tombFrame, this.ball);
     if (winner === 1) this.campaignScore += this.level;
     this.events.onPoint?.(winner, reason);

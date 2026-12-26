@@ -33,6 +33,9 @@ interface Ligament {
  */
 const LIGAMENT_HEAL = { frequencyHz: 6, dampingRatio: 1, gapPx: 4, maxFrames: 20 } as const;
 
+/** Getting up after a knockdown: the head's top climbing speed, m/s, and when to give up, frames. */
+const LIMP = { riseSpeed: 7, maxRiseFrames: 26 } as const;
+
 /** The part next to `name` on its way to `root` through the whole skeleton. */
 function towardRoot(root: PartName, name: PartName): PartName | null {
   const parent = new Map<PartName, PartName>();
@@ -111,6 +114,8 @@ export class Player {
   private ballJoint: RevoluteJointT | null = null;
   /** The flip in progress: the wheel joint standing in for railV, and how far round. */
   private flipState: { joint: WheelJoint; startAngle: number; dir: 1 | -1; frames: number } | null = null;
+  /** Off the rail and tumbling freely, then climbing back up. */
+  private limpState: { joint: WheelJoint; frames: number; rising: number } | null = null;
   private mobilityState: { kind: 'dive' | 'slide'; joint: WheelJoint; dir: 1 | -1; frames: number } | null = null;
   /** railV's frame, kept so the rail can be rebuilt exactly after a flip. */
   private readonly railAnchorA: Vec2;
@@ -364,7 +369,7 @@ export class Player {
   /** Cut the hit part's branch away from the surviving rail-mounted body. */
   sever(name: PartName): boolean {
     if (!this.isAttached(name) || this.bodies.length === 1) return false;
-    if (this.mobilityState) this.endFlip();
+    if (this.mobilityState || this.limpState) this.endFlip();
     this.releaseImpalement();
     const hit = this.part(name);
     if (hit === this.head) {
@@ -505,7 +510,7 @@ export class Player {
     });
   }
 
-  get performingAcrobatics(): boolean { return this.flipping || this.mobilityState !== null; }
+  get performingAcrobatics(): boolean { return this.flipping || this.mobilityState !== null || this.limpState !== null; }
 
   /**
    * Set the size the doll grows or shrinks toward. `immediate` snaps instead,
@@ -815,6 +820,46 @@ export class Player {
   get flipping(): boolean { return this.flipState !== null; }
   get diving(): boolean { return this.mobilityState?.kind === 'dive'; }
   get sliding(): boolean { return this.mobilityState?.kind === 'slide'; }
+  /** Knocked down: no controls until the doll is back on its feet. */
+  get limp(): boolean { return this.limpState !== null; }
+
+  /**
+   * Let go of the rail, so the doll tumbles and falls over like a true
+   * ragdoll for `frames`, then climbs back to its feet. Unused by the classic
+   * rules.
+   */
+  goLimp(frames: number): void {
+    if (this.limpState) {
+      this.limpState.frames = Math.max(this.limpState.frames, frames);
+      this.limpState.rising = 0;
+      this.limpState.joint.setMaxMotorTorque(0);
+      return;
+    }
+    this.endFlip();
+    this.limpState = { joint: this.releaseRotation(0, 0), frames, rising: 0 };
+  }
+
+  private tickLimp(): void {
+    const limp = this.limpState!;
+    if (limp.frames > 0) {
+      limp.frames -= 1;
+      return;
+    }
+    // Turn upright and lift the head to standing height before the rail returns.
+    limp.rising += 1;
+    const error = this.railReference - (this.head.getAngle() - this.prismBody.getAngle());
+    const turn = Math.atan2(Math.sin(error), Math.cos(error));
+    const standing = toPx(this.prismBody.getPosition().y + this.railAnchorA.y - railLowerFor(this.sizeScale) - this.railAnchorB.y);
+    const below = toPx(this.head.getWorldCenter().y) - standing;
+    if ((Math.abs(turn) < 0.15 && below < 6) || limp.rising >= LIMP.maxRiseFrames) {
+      this.endFlip();
+      return;
+    }
+    limp.joint.setMaxMotorTorque(FLIP.maxMotorTorque * this.massFactor * this.massFactor);
+    limp.joint.setMotorSpeed(Math.max(-DIVE.maxSpin, Math.min(DIVE.maxSpin, turn * DIVE.turnGain)));
+    const lift = Vec2(0, -Math.min(LIMP.riseSpeed, Math.max(0, below) * 0.12));
+    for (const body of [this.head, this.tors]) body.setLinearVelocity(Vec2(body.getLinearVelocity().x * 0.8, lift.y));
+  }
 
   /** Release the head's rotation while retaining both players' court boundaries. */
   private releaseRotation(speed: number, torque: number = FLIP.maxMotorTorque): WheelJoint {
@@ -963,6 +1008,10 @@ export class Player {
 
   /** Once per frame: finish the current move, then lock the rail. */
   tickFlip(): void {
+    if (this.limpState) {
+      this.tickLimp();
+      return;
+    }
     if (this.mobilityState) {
       this.tickMobility();
       return;
@@ -984,12 +1033,13 @@ export class Player {
    * rebuilt rail sees an upright head and only trims what is left over.
    */
   endFlip(): void {
-    const wasMobilityMove = this.mobilityState !== null;
-    const f = this.flipState ?? this.mobilityState;
+    const wasMobilityMove = this.mobilityState !== null || this.limpState !== null;
+    const f = this.flipState ?? this.mobilityState ?? this.limpState;
     if (!f) return;
     this.world.destroyJoint(f.joint);
     this.flipState = null;
     this.mobilityState = null;
+    this.limpState = null;
     if (wasMobilityMove) for (const joint of this.revolutes) {
       joint.enableMotor(false);
       joint.setMotorSpeed(0);
