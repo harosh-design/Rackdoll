@@ -3,24 +3,27 @@ import type { Player, PlayerId } from '../sim/player';
 import { outlinePath } from './dollArt';
 import type { PoseSource } from './dollPose';
 import { drawLigaments } from './ligamentArt';
+import { defaultCharacter, players, type Character, type Roster } from '../characters';
+import { dress, original, type Artwork } from './characterArt';
+import type { Pose } from './interp';
 
-const atlases = new Map<PlayerId, HTMLImageElement>();
-let loading: Promise<void> | undefined;
+export { loadBeachArt } from './characterArt';
 
-export function loadBeachArt(): Promise<void> {
-  loading ??= Promise.all(([1, 2] as const).map(async id => {
-    const file = id === 1 ? 'sol.webp' : 'kai.webp';
-    const image = new Image();
-    image.src = import.meta.env.BASE_URL + 'art/beach/' + file;
-    try {
-      await image.decode();
-      atlases.set(id, image);
-    } catch {
-      console.warn('Could not load player art: ' + file);
-    }
-  })).then(() => {});
-  return loading;
+let roster: Roster = { 1: defaultCharacter(1), 2: defaultCharacter(2) };
+const atlases = new Map<PlayerId, Artwork>();
+
+export function equipCharacters(next: Roster): ReadonlyMap<PlayerId, Artwork> {
+  roster = next;
+  for (const id of players) {
+    const sheet = dress(next[id], 'atlas');
+    if (sheet) atlases.set(id, sheet);
+    else atlases.delete(id);
+  }
+  return atlases;
 }
+
+export const athleteName = (id: PlayerId) => roster[id].name;
+export const facesAway = (look: Character, id: PlayerId) => (look.model === 'sol') !== (id === 1);
 
 // Both 4 × 2 sheets use the same local coordinates. Limb art mirrors
 // around each body's own origin.
@@ -40,32 +43,38 @@ const tiles: Record<PartName, Tile> = {
 };
 const drawOrder = Object.keys(tiles) as PartName[];
 
+export function drawUniform(ctx: CanvasRenderingContext2D, look: Character, id: PlayerId,
+  atlas: Artwork | undefined, poseOf: (name: PartName) => Pose, scaleOf: (name: PartName) => number): void {
+  for (const name of drawOrder) {
+    const pose = poseOf(name), scale = scaleOf(name);
+    ctx.save();
+    ctx.translate(pose.x, pose.y);
+    ctx.rotate(pose.a);
+    if (atlas) {
+      const [cell, x, y, size] = tiles[name];
+      const span = ('naturalWidth' in atlas ? atlas.naturalWidth : atlas.width) / 4;
+      const flip = name.endsWith('Left') || (name === 'Head' && facesAway(look, id));
+      ctx.scale(flip ? -scale : scale, scale);
+      ctx.drawImage(atlas, cell % 4 * span, Math.floor(cell / 4) * span, span, span, x, y, size, size);
+    } else {
+      ctx.scale(scale, scale);
+      ctx.fillStyle = look.kit;
+      const path = outlinePath(name);
+      ctx.fill(path); ctx.strokeStyle = '#111019'; ctx.lineWidth = 1.4; ctx.stroke(path);
+    }
+    ctx.restore();
+  }
+}
+
 /** The same sprites and transforms also cut the players out of Hellfire's light field. */
 export function drawAthletes(ctx: CanvasRenderingContext2D, players: readonly Player[], poses: PoseSource, alpha: number): void {
   ctx.save();
   ctx.imageSmoothingQuality = 'medium';
   for (const player of players) {
-    const atlas = atlases.get(player.id);
+    const look = roster[player.id];
+    const atlas = atlases.get(player.id) ?? original(look.model, 'atlas');
     drawLigaments(ctx, player, poses, alpha);
-    for (const name of drawOrder) {
-      const pose = poses.pose(player.part(name), alpha);
-      const scale = player.partScale(name);
-      ctx.save();
-      ctx.translate(pose.x, pose.y);
-      ctx.rotate(pose.a);
-      if (atlas) {
-        const [cell, x, y, size] = tiles[name];
-        const span = atlas.naturalWidth / 4;
-        ctx.scale(name.endsWith('Left') ? -scale : scale, scale);
-        ctx.drawImage(atlas, cell % 4 * span, Math.floor(cell / 4) * span, span, span, x, y, size, size);
-      } else {
-        ctx.scale(scale, scale);
-        const path = outlinePath(name);
-        ctx.fillStyle = player.id === 1 ? '#f54435' : '#1ed6ce';
-        ctx.fill(path); ctx.strokeStyle = '#111019'; ctx.lineWidth = 1.4; ctx.stroke(path);
-      }
-      ctx.restore();
-    }
+    drawUniform(ctx, look, player.id, atlas, name => poses.pose(player.part(name), alpha), name => player.partScale(name));
   }
   ctx.restore();
 }

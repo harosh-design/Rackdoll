@@ -46,7 +46,7 @@ body[data-screen='menu'] .hf-hud { opacity: 0; visibility: hidden; }
 .hf-side-2 .hf-score { grid-column: 1; }
 .hf-who { display: flex; align-items: baseline; gap: calc(0.7 * var(--u)); }
 .hf-side-2 .hf-who { flex-direction: row-reverse; }
-.hf-who b { white-space: nowrap; font: 600 calc(2.35 * var(--u)) / 1 var(--hf-display); }
+.hf-who b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex-shrink: 0; max-width: 72%; font: 600 calc(2.35 * var(--u)) / 1 var(--hf-display); }
 .hf-who span { color: var(--ash); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hf-score {
   grid-row: 1 / span 3; grid-column: 2; min-width: 1.05em; text-align: center; align-self: start;
@@ -173,7 +173,7 @@ body[data-screen='menu'] .hf-hud { opacity: 0; visibility: hidden; }
 [data-edition='hellfire'] .lobby-section-title { font: 600 clamp(20px, 1.9vw, 28px)/1 var(--hf-display); letter-spacing: 0; text-transform: none; text-shadow: 0 0 10px var(--coal), 0 0 3px var(--coal); }
 [data-edition='hellfire'] .lobby-section-title::before, [data-edition='hellfire'] .lobby-section-title::after { background: #f4e7cd40; }
 [data-edition='hellfire'] .lobby-player-head p { font: 600 clamp(14px, 1.15vw, 18px)/1.2 var(--hf-text); letter-spacing: 0; text-transform: none; color: var(--player-color); margin-bottom: 2px; }
-[data-edition='hellfire'] .lobby-player-head h2 { font: 700 clamp(36px, 4.2vw, 70px)/0.95 var(--hf-display); letter-spacing: -0.02em; text-transform: none; text-shadow: 0 0 0.3em color-mix(in srgb, var(--player-color) 60%, transparent), 0 2px 0 var(--coal); }
+[data-edition='hellfire'] .lobby-player-head h2 { font: 700 min(clamp(36px, 4.2vw, 70px), calc(143cqw / var(--characters, 1)))/0.95 var(--hf-display); letter-spacing: -0.02em; text-transform: none; text-shadow: 0 0 0.3em color-mix(in srgb, var(--player-color) 60%, transparent), 0 2px 0 var(--coal); }
 [data-edition='hellfire'] .lobby-character { height: min(28vh, 340px, 25vw); filter: drop-shadow(0 0 16px color-mix(in srgb, var(--player-color) 55%, transparent)); }
 [data-edition='hellfire'] .lobby-controls {
   color: var(--bone); background: var(--slab); border: 1px solid var(--slab-line); border-top: 3px solid var(--player-color); box-shadow: 0 14px 40px #0b0611a6; transform: none;

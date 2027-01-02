@@ -1,5 +1,5 @@
 /**
- * The shader reads Sol's hellfire from red, Kai's ghostfire from green
+ * The shader reads Player 1's hellfire from red, Player 2's ghostfire from green
  * and white-hot light from blue. The players shield the field behind them.
  */
 export type Fuel = 'hell' | 'ghost' | 'light';

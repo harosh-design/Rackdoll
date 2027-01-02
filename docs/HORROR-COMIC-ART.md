@@ -2,7 +2,7 @@
 
 The four courts use a pencil horror-comic style. The beach volleyball players
 have realistic proportions, warm highlights and brightly coloured swimwear.
-Sol wears a red athletic bikini and a visor. Kai wears turquoise swim briefs,
+By default, Sol wears a red athletic bikini and a visor. Kai wears turquoise swim briefs,
 a matching headband and mirrored sunglasses.
 
 Graveyard contains
@@ -225,7 +225,12 @@ focus, map persistence and the default player controls remain available.
 
 The fullscreen start menu in `src/styles/menu.css` uses the generated
 `public/art/horror/menu-graveyard.webp` illustration behind a responsive live
-interface. Sol and her controls appear on the left, Kai and his on the right.
+interface. Player 1 appears on the left and Player 2 on the right.
+The character editor uses the same appearance for portraits and match sprites.
+It combines the original body artwork with the optional heads in
+`public/art/beach/heads.webp` and applies material colors and decals once
+when a look is equipped. The joint transforms and the Hellfire light mask
+use the resulting sheet.
 The lobby portraits sit behind the control cards. The mode picker
 uses small face icons from the same artwork as the gameplay sprites. Map previews
 retain their actual scenery and divider. Map and mode choices sit above

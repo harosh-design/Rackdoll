@@ -9,6 +9,8 @@ import {
 } from './input/bindings';
 import { bindKeyboard } from './input/keyboard';
 import { Interpolator } from './render/interp';
+import { athleteName } from './render/beachArt';
+import { wireCharacterEditor } from './ui/characterEditor';
 import { animateMatchStart } from './ui/matchTransition';
 import { EDITIONS, editionInfo, loadEdition, saveEdition, type Edition } from './edition';
 import type { Hellfire, HellfireWorld } from './hellfire';
@@ -271,7 +273,7 @@ function onPoint(winner: PlayerId, reason: PointReason): void {
   const single = gw.singlePlayer;
   const who = gw.botVsBot
     ? `${winner === 1 ? 'LEFT' : 'RIGHT'} CPU POINT`
-    : single ? (winner === 1 ? 'POINT!' : 'CPU POINT') : `PLAYER ${winner} POINT`;
+    : single ? (winner === 1 ? 'POINT!' : 'CPU POINT') : `${athleteName(winner).toUpperCase()} SCORES`;
   const why = reason === 'touches' ? ' · 4 TOUCHES' : reason === 'serveClock' ? ' · TOO SLOW' : reason === 'slab' ? ' · SLAB BROKEN' : '';
   message = who + why;
   messageTone = winner;
@@ -289,8 +291,8 @@ function onMatchOver(winner: PlayerId): void {
   const single = gw.singlePlayer;
   $('over-s1').textContent = String(g.score[1]);
   $('over-s2').textContent = String(g.score[2]);
-  $('over-n1').textContent = sideName(1);
-  $('over-n2').textContent = sideName(2);
+  $('over-n1').textContent = athleteName(1) + ' · ' + sideName(1);
+  $('over-n2').textContent = athleteName(2) + ' · ' + sideName(2);
   $('over-card').style.setProperty('--win', `var(--p${winner})`);
   let showNext = false;
   if (single) {
@@ -308,7 +310,7 @@ function onMatchOver(winner: PlayerId): void {
     $('over-title').textContent = `${winner === 1 ? 'Left' : 'Right'} CPU wins`;
     $('over-sub').textContent = `${name(winner)} beat ${name(winner === 1 ? 2 : 1)}.`.replace(/^./, (c) => c.toUpperCase());
   } else {
-    $('over-title').textContent = `Player ${winner} wins`;
+    $('over-title').textContent = `${athleteName(winner)} wins`;
     $('over-sub').textContent = `First to ${OPTIONS.gameSet}.`;
   }
   // With no next opponent, the rematch becomes the main action.
@@ -537,6 +539,7 @@ function wireBindings(): void {
 
 function wireMenu(): void {
   wireBindings();
+  const editor = wireCharacterEditor(physicsStorage, message => showToast(message, 'i-edit'));
   const fpsToggles = document.querySelectorAll<HTMLButtonElement>('[data-fps-toggle]');
   for (const button of fpsToggles) {
     button.setAttribute('aria-pressed', String(settings.showFps));
@@ -663,7 +666,7 @@ function wireMenu(): void {
   });
 
   window.addEventListener('keydown', (e) => {
-    if (e.altKey || e.ctrlKey || e.metaKey || help.open || e.repeat) return;
+    if (e.altKey || e.ctrlKey || e.metaKey || help.open || editor.open || e.repeat) return;
     if (e.code === 'Escape' && physicsPanel.open) {
       e.preventDefault();
       physicsPanel.close();

@@ -21,9 +21,9 @@ adds 1 more, and a super or a clash of two flips adds 3 more.
 it faster. A full bar buys one super: hold the serve key near the ball to full
 charge and release. If the kick misses the ball, the fury is kept.
 
-- *Meteor* (Sol): a burning ball, straight down. Stopping it with an arm
+- Player 1 sends a burning ball straight down with *Meteor*. Stopping it with an arm
   or a hand costs that arm until the next round.
-- *Phantom* (Kai): three balls cross the net and only one is real.
+- Player 2 sends three balls across the net with *Phantom*. Only one is real.
 
 **Spikes.** An ordinary flip kick sends the ball flat and fast. Holding toward
 the net lands it deep, holding away from the net drops it short. Flips come back
@@ -60,7 +60,7 @@ such as `pointValue()` or `stepSeconds()`. Their defaults reproduce Classic, so 
 change to a default is a change to Classic.
 
 The renderer draws ink layers on 2D canvases. The red, green and blue channels
-of the heat field carry Sol's fire, Kai's ghostfire and white light.
+of the heat field carry Player 1's fire, Player 2's ghostfire and white light.
 WebGL 2 then lights the scene, burns the
 field and adds bloom and lens effects. Without WebGL 2 the layers are stacked
 flat and the field is drawn in plain colours; the game plays the same.

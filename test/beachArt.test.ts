@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { drawAthletes, loadBeachArt } from '../src/render/beachArt';
+import { defaultCharacter } from '../src/characters';
+import { athleteName, drawAthletes, equipCharacters, loadBeachArt } from '../src/render/beachArt';
 import { Interpolator } from '../src/render/interp';
 import type { Player } from '../src/sim/player';
 import { world } from './helpers';
@@ -31,6 +32,22 @@ describe('beach athlete sprites', () => {
       async decode() {}
     });
     try { await loadBeachArt(); } finally { vi.unstubAllGlobals(); }
+  });
+
+  it('can swap athletes and face the net without mirroring the arm and leg rig', () => {
+    const { p1, p2 } = world();
+    const original = sprites(p1);
+    try {
+      equipCharacters({ 1: { ...defaultCharacter(2), name: 'Sky' }, 2: defaultCharacter(1) });
+      expect(athleteName(1)).toBe('Sky');
+      for (const player of [p1, p2]) {
+        const parts = sprites(player);
+        expect(parts.every(p => p.file.endsWith(player.id === 1 ? '/kai.webp' : '/sol.webp'))).toBe(true);
+        expect(parts.map(p => p.side)).toEqual(original.map(p => p.cell === 0 ? -1 : p.side));
+      }
+    } finally {
+      equipCharacters({ 1: defaultCharacter(1), 2: defaultCharacter(2) });
+    }
   });
 
   it.each([2 / 3, 1, 1.5])('aligns the artwork with both sides of the rig at scale %s', scale => {

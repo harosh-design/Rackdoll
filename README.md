@@ -7,7 +7,7 @@ which were read out of the original's own AS3 bytecode.
 All project code and documentation must be written in English. See
 [`AGENTS.md`](AGENTS.md) for the project language policy.
 
-Sol wears a red sports bikini and Kai wears turquoise swim briefs. These
+By default, Sol wears a red sports bikini and Kai wears turquoise swim briefs. These
 beach volleyball players compete on four [horror-comic courts](docs/HORROR-COMIC-ART.md)
 called Graveyard, Crematorium, Dead Circus, and Tomb. Both editions use the same
 13-part athletes and keep the original collision shapes and joint limits.
@@ -35,8 +35,8 @@ The two wall buttons use five side-view gravestone designs without crosses or
 pedestals. Each side gets a different random design per match, with no immediate
 repeat on that side. The carvings face inward and retain press, flash and active
 lifetime feedback.
-The fullscreen start menu places Sol and her controls on the left and
-Kai and his controls on the right. Map and mode choices sit between
+The fullscreen start menu places Player 1 and their controls on the left and
+Player 2 and their controls on the right. Map and mode choices sit between
 them, above a centered **Start match** button. Illustrated graveyard scenery,
 paper control cards and illustrated player portraits frame the setup.
 The start animation sends the players outward and reveals the arena; simulation
@@ -63,6 +63,30 @@ npm run dev        # play at http://localhost:5173
 npm test           # the spec's §17 checks, headless
 npm run build      # static site in dist/
 ```
+
+## Character editor
+
+Select **Edit character** on either lobby portrait or **Edit characters** in
+the pause menu. Switch between Player 1 and Player 2 to dress both sides,
+including CPU opponents. Each player can use either body and any of its three
+head styles.
+
+- **Athlete** sets the name, body, head style, skin tone and hair color.
+- **Kit** sets the fabric pattern, main color, trim and wristbands.
+- **Details** sets headwear color, face paint and arm tattoos.
+- **Locker** holds four reusable characters. Save a copy in an empty slot,
+  select a copy to equip it or use its close button to clear the slot.
+
+Use **Portrait**, **Face** and **On court** to inspect the design. The court
+preview uses a separate rig and respects reduced motion. Undo and redo cover
+both players and the locker. **Save changes** applies the whole draft to both
+editions and saves it in this browser under `rackdoll-characters-v1`. If
+storage is unavailable, the changes last for this visit. **Cancel** or
+**Esc** discards the draft.
+
+Editing during a pause keeps the match paused. Changes are cosmetic. The
+players keep their collision shapes, joint limits, controls and side-specific
+Hellfire moves.
 
 ## Two versions: Classic and Hellfire
 

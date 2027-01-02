@@ -571,6 +571,7 @@
         <symbol id="i-bot" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="11" rx="3" /><path d="M12 4.5V8M9 13v1M15 13v1M2 13v2M22 13v2" /><circle cx="12" cy="3.8" r="1" fill="currentColor" stroke="none" /></symbol>
         <symbol id="i-star" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z" /></symbol>
         <symbol id="i-play" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.8v14.4a1 1 0 0 0 1.5.9l11.4-7.2a1 1 0 0 0 0-1.8L8.5 3.9A1 1 0 0 0 7 4.8z" /></symbol>
+        <symbol id="i-edit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16L16 4Q18 2 20 4Q22 6 20 8L8 20L3 21Z M14 6L18 10"/></symbol>
       </defs>
     </svg>
 
@@ -650,7 +651,10 @@
         <div class="lobby-content">
           <aside class="lobby-player lobby-player-1" data-bind-card="1" aria-label="Player 1, left side">
             <header class="lobby-player-head"><p>Player 1 / Left side</p><h2>Sol</h2></header>
-            <img class="lobby-character" src="/art/beach/sol-lobby.webp" width="512" height="900" alt="">
+            <button class="edit-player" type="button" data-edit-player="1" aria-label="Edit Player 1 character" aria-haspopup="dialog">
+              <canvas class="lobby-character" width="512" height="900" aria-hidden="true"></canvas>
+              <span><svg width="15" height="15" aria-hidden="true"><use href="#i-edit"/></svg> Edit character</span>
+            </button>
             <div class="lobby-controls">
               <span class="badge">YOU</span>
               <dl class="quick-keys">
@@ -685,8 +689,8 @@
             <div class="field">
               <h2 class="lobby-section-title" id="mode-title">Match mode</h2>
               <div class="mode-group match-modes" role="group" aria-labelledby="mode-title">
-                <button class="mode" type="button" data-mode="1p" aria-pressed="true"><span class="mode-art menu-portrait portrait-sol" aria-hidden="true"></span><span class="mode-copy"><span class="mode-title">1 Player</span><span class="mode-cap">You vs the CPU</span></span></button>
-                <button class="mode" type="button" data-mode="2p" aria-pressed="false"><span class="mode-art mode-duo" aria-hidden="true"><span class="menu-portrait portrait-sol"></span><span class="menu-portrait portrait-kai"></span></span><span class="mode-copy"><span class="mode-title">2 Players</span><span class="mode-cap">Same keyboard</span></span></button>
+                <button class="mode" type="button" data-mode="1p" aria-pressed="true"><canvas class="menu-portrait" data-face="1" width="96" height="96" aria-hidden="true"></canvas><span class="mode-copy"><span class="mode-title">1 Player</span><span class="mode-cap">You vs the CPU</span></span></button>
+                <button class="mode" type="button" data-mode="2p" aria-pressed="false"><span class="mode-art mode-duo" aria-hidden="true"><canvas class="menu-portrait" data-face="1" width="96" height="96" aria-hidden="true"></canvas><canvas class="menu-portrait" data-face="2" width="96" height="96" aria-hidden="true"></canvas></span><span class="mode-copy"><span class="mode-title">2 Players</span><span class="mode-cap">Same keyboard</span></span></button>
                 <button class="mode" type="button" data-mode="cpu" aria-pressed="false"><img class="mode-art mode-puppet" src="/art/horror/props/voodoo.webp" alt="" width="34" height="40"><span class="mode-copy"><span class="mode-title">Bot vs Bot</span><span class="mode-cap">Sit back and watch</span></span></button>
               </div>
             </div>
@@ -704,7 +708,10 @@
           </main>
           <aside class="lobby-player lobby-player-2" data-bind-card="2" aria-label="Player 2, right side">
             <header class="lobby-player-head"><p>Player 2 / Right side</p><h2>Kai</h2></header>
-            <img class="lobby-character" src="/art/beach/kai-lobby.webp" width="512" height="900" alt="">
+            <button class="edit-player" type="button" data-edit-player="2" aria-label="Edit Player 2 character" aria-haspopup="dialog">
+              <canvas class="lobby-character" width="512" height="900" aria-hidden="true"></canvas>
+              <span><svg width="15" height="15" aria-hidden="true"><use href="#i-edit"/></svg> Edit character</span>
+            </button>
             <div class="lobby-controls">
               <span class="badge">CPU</span>
               <dl class="quick-keys">
@@ -734,6 +741,7 @@
       </div>
     </section>
 
+    <dialog id="character-editor" aria-labelledby="editor-title"></dialog>
     <dialog class="card lobby-help" id="help-panel" aria-labelledby="help-title">
       <header class="debug-head"><h2 id="help-title">How to play</h2><button class="btn btn-sm" id="close-help" type="button" aria-label="Close how to play">Close</button></header>
             <div class="help">
@@ -742,7 +750,7 @@
                 <ul>
                   <li><b>Rallies heat up.</b> A point starts at 1, is worth 2 once the rally reaches Blaze, and 3 at Hellfire. Every exchange and every kick adds heat, and the match speeds up with it.</li>
                   <li><b>Touches fill your fury bar.</b> Dives, slides, kicks and lost points fill it faster.</li>
-                  <li><b>With a full bar, hold <kbd data-keyof="serve">I</kbd> near the ball to full charge, then release.</b> Sol uses Meteor to drive a burning ball straight down. Blocking it can cost an arm. Kai sends three balls over the net with Phantom. Only one is real. If you miss the ball, you keep the fury.</li>
+                  <li><b>With a full bar, hold <kbd data-keyof="serve">I</kbd> near the ball to full charge, then release.</b> Player 1 uses Meteor to drive a burning ball straight down. Blocking it can cost an arm. Player 2 sends three balls over the net with Phantom. Only one is real. If you miss the ball, you keep the fury.</li>
                   <li><b>An ordinary flip kick is a spike.</b> Hold toward the net to send it deep, away from the net to drop it short.</li>
                   <li><b>Kicking the opponent floors them</b> for a moment. Flips come back after 5 seconds.</li>
                   <li><b>Every point explodes</b> and throws whoever lost it. The last one takes them apart. They are back in one piece for the next round.</li>
@@ -806,6 +814,7 @@
             <svg width="15" height="15"><use href="#i-play" /></svg>
             Resume
           </button>
+          <button class="btn btn-lg" type="button" data-edit-player="1" aria-haspopup="dialog">Edit characters</button>
           <button class="btn btn-lg" id="restart" type="button">Restart match</button>
           <button class="btn btn-lg" id="switch-edition" type="button">Restart in Hellfire</button>
           <button class="btn btn-ghost" id="quit" type="button">Main menu</button>

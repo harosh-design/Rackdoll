@@ -16,7 +16,7 @@ import { SOLE_Y } from './dollArt';
 import { closedPoses, type PoseSource } from './dollPose';
 import type { Interpolator, Pose } from './interp';
 import { AmbientBackdrop } from './ambientBackdrop';
-import { drawAthletes, loadBeachArt } from './beachArt';
+import { athleteName, drawAthletes, loadBeachArt } from './beachArt';
 import { drawHorrorBackground, loadHorrorArt } from './horrorArt';
 import { PencilGrain } from './pencilGrain';
 import { RUBBER_NET } from '../sim/centerObstacle';
@@ -1107,7 +1107,7 @@ export class Renderer {
       ctx.fillStyle = ink; ctx.fillRect(id === 1 ? x - 8 : x + 6, 13, 2, 49);
       const level = gw.levelOf(id);
       const label = gw.isCpu(id) ? 'CPU · ' + level : hud.singlePlayer ? 'YOU' : 'P' + id;
-      ctx.font = '600 7px ' + COMIC_TEXT; ctx.fillStyle = COMIC.paper; ctx.fillText(label, x, 13);
+      ctx.font = '600 7px ' + COMIC_TEXT; ctx.fillStyle = COMIC.paper; ctx.fillText(athleteName(id) + ' · ' + label, x, 13, 54);
       ctx.font = '28px ' + COMIC_TITLE; ctx.fillStyle = ink; ctx.fillText(String(g.score[id]), x, 24);
       for (let i = 0; i < MAX_TOUCHES; i++) {
         const on = i < Math.min(player.contact, MAX_TOUCHES);
@@ -1148,7 +1148,7 @@ export class Renderer {
       const secs = g.serveSecondsLeft;
       ctx.fillStyle = secs <= 2 ? COMIC.ochre : COMIC.paper; ctx.font = '600 8px ' + COMIC_TEXT;
       const holder = gw.ball.ballOfPlayer;
-      const who = hud.singlePlayer ? holder === 1 ? 'YOUR SERVE' : 'CPU SERVE' : 'P' + holder + ' SERVE';
+      const who = hud.singlePlayer ? holder === 1 ? 'YOUR SERVE' : 'CPU SERVE' : athleteName(holder).toUpperCase() + ' SERVES';
       ctx.fillText(who + ' · ' + secs, HUD_BAR.midX, top + 6);
     }
     if (hud.message) this.drawBanner(ctx, hud.message, hud.messageTone, HUD_BAR.midX, 104);

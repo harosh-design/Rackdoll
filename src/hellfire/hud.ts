@@ -1,3 +1,4 @@
+import { athleteName } from '../render/beachArt';
 import { FPS, MAX_TOUCHES, OPTIONS } from '../sim/constants';
 import type { PlayerId } from '../sim/player';
 import { POWER_LABELS } from '../sim/powerUps';
@@ -19,15 +20,14 @@ export interface HudContext {
 type Tone = PlayerId | 0;
 interface Call { text: string; note: string; tone: Tone; rank: number; seconds: number }
 
-const NAMES: Record<PlayerId, string> = { 1: 'Sol', 2: 'Kai' };
 const REASONS = { floor: '', touches: 'Four touches', serveClock: 'Served too late', slab: 'Slab broken' } as Record<string, string>;
 const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1).toLowerCase();
 
 const TEMPLATE = `
   ${([1, 2] as const).map(id => `
   <div class="hf-side hf-side-${id}" data-side="${id}">
-    <p class="hf-who"><b>${NAMES[id]}</b><span data-name></span></p>
-    <div class="hf-fury" role="meter" aria-label="${NAMES[id]} fury" aria-valuemin="0" aria-valuemax="100"><i></i><em data-ready></em></div>
+    <p class="hf-who"><b></b><span data-name></span></p>
+    <div class="hf-fury" role="meter" aria-label="Player ${id} fury" aria-valuemin="0" aria-valuemax="100"><i></i><em data-ready></em></div>
     <div class="hf-under"><span class="hf-pips" aria-hidden="true">${'<i></i>'.repeat(MAX_TOUCHES)}</span><span class="hf-status" data-status></span></div>
     <strong class="hf-score" data-score>0</strong>
   </div>`).join('')}
@@ -101,12 +101,12 @@ export class HellfireHud {
         case 'block': this.announce('Blocked', e.torn ? 'It cost an arm' : '', e.id, 5, 1.3); break;
         case 'blast': {
           const { lastPointReason } = gw.game;
-          const who = gw.singlePlayer ? (e.winner === 1 ? 'Your point' : 'CPU point') : `${NAMES[e.winner]} scores`;
-          if (e.finale) this.announce('Finished', `${NAMES[e.winner]} wins`, e.winner, 9, 3.4);
+          const who = gw.singlePlayer ? (e.winner === 1 ? 'Your point' : 'CPU point') : `${athleteName(e.winner)} scores`;
+          if (e.finale) this.announce('Finished', `${athleteName(e.winner)} wins`, e.winner, 9, 3.4);
           else this.announce(`+${e.value}`, [who, REASONS[lastPointReason ?? ''] ?? ''].filter(Boolean).join(' · '), e.winner, 8, 2);
           break;
         }
-        case 'round': if (e.matchPoint) this.announce('Match point', NAMES[e.matchPoint], e.matchPoint, 4, 1.8); break;
+        case 'round': if (e.matchPoint) this.announce('Match point', athleteName(e.matchPoint), e.matchPoint, 4, 1.8); break;
       }
     }
   }
@@ -131,7 +131,7 @@ export class HellfireHud {
     const serve = this.find('[data-serve]');
     if (holder) {
       const seconds = gw.game.serveSecondsLeft;
-      this.text('serve', serve, `${gw.isCpu(holder) || !gw.singlePlayer ? `${NAMES[holder]} serves` : 'Your serve'} · ${seconds}`);
+      this.text('serve', serve, `${gw.isCpu(holder) || !gw.singlePlayer ? `${athleteName(holder)} serves` : 'Your serve'} · ${seconds}`);
       this.set('late', String(seconds <= 2), v => { serve.dataset.late = v; });
     }
     this.set('serving', String(holder !== 0), v => { serve.hidden = v !== 'true'; });
@@ -159,6 +159,10 @@ export class HellfireHud {
         { duration: 620, easing: 'cubic-bezier(.2,.8,.2,1)' });
     }
     this.text(key('score'), element, String(score));
+    this.set(key('athlete'), athleteName(id), value => {
+      side.querySelector('b')!.textContent = value;
+      side.querySelector('.hf-fury')!.setAttribute('aria-label', value + ' fury');
+    });
     this.text(key('name'), side.querySelector('[data-name]')!, this.context.sideName(id));
     const fury = Math.round(gw.fury[id]), full = fury >= FURY.full, meter = side.querySelector<HTMLElement>('.hf-fury')!;
     this.set(key('fury'), String(fury), v => { meter.style.setProperty('--fury', String(fury / FURY.full)); meter.setAttribute('aria-valuenow', v); });
