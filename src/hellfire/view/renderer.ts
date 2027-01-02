@@ -205,13 +205,9 @@ export class HellfireRenderer {
             for (const id of [1, 2] as const) { this.flare[id] = 1; this.backdrop.excite(id, 0.14 * e.level); }
           }
           break;
-        case 'fury': {
-          const player = e.id === 1 ? gw.p1 : gw.p2, at = this.centreOf(player);
-          particles.ring(fuelOf(e.id), at.x, at.y, 80, 0.45, 1);
-          particles.spray(fuelOf(e.id), at.x, at.y, 44, 560, -Math.PI / 2, 1, 0.9, 200);
+        case 'fury':
           this.flare[e.id] = 1; this.backdrop.excite(e.id, 0.4);
           break;
-        }
         case 'super': {
           const fuel = fuelOf(e.id);
           particles.spray(fuel, e.x, e.y, 90, 1300, e.id === 1 ? 0.2 : Math.PI - 0.2, 1.3, 0.7);
@@ -345,7 +341,7 @@ export class HellfireRenderer {
     return camera.update(dt, close, still);
   }
 
-  /** Whatever burns keeps shedding flame. */
+  /** Emit court embers and follow the ball's fire trail. */
   private emit(gw: HellfireWorld, poses: PoseSource, alpha: number, attract: boolean, still: boolean): void {
     const { particles } = this;
     const now = this.seconds;
@@ -375,15 +371,6 @@ export class HellfireRenderer {
       for (const ghost of gw.shot.ghosts) this.ghostTrails.push({ x: ghost.prevX + (ghost.x - ghost.prevX) * alpha, y: ghost.prevY + (ghost.y - ghost.prevY) * alpha, at: now });
     }
     this.ghostTrails = this.ghostTrails.filter(p => now - p.at < 0.3);
-    for (const player of [gw.p1, gw.p2]) {
-      const full = gw.fury[player.id] >= 100, winding = gw.windingSuper(player.id);
-      if (!full || gw.blastAge >= 0) continue;
-      const count = winding !== null ? 5 : 1;
-      for (let i = 0; i < count; i++) {
-        const body = player.bodies[Math.floor(Math.random() * player.bodies.length)], p = poses.pose(body, alpha);
-        particles.flame(fuelOf(player.id), p.x + between(-7, 7), p.y + between(-6, 4), between(11, 21) * (winding !== null ? 1.4 : 1), 0.62, between(0.25, 0.5), between(-14, 14), between(-130, -50));
-      }
-    }
   }
 
   private lights(gw: HellfireWorld, poses: PoseSource, alpha: number, attract: boolean): Light[] {
@@ -401,11 +388,6 @@ export class HellfireRenderer {
       const p = poses.pose(gw.ball.body, alpha), fuel = gw.shot ? fuelOf(gw.shot.owner) : fuelOf(gw.ballTint.player);
       list.push({ x: p.x, y: p.y, reach: gw.superKind ? 330 : 190, strength: gw.superKind ? 1.7 : 0.3 + 0.75 * heat, color: FIRE[fuel] });
       for (const ghost of gw.shot?.ghosts ?? []) list.push({ x: ghost.x, y: ghost.y, reach: 230, strength: 1.1, color: FIRE.ghost });
-    }
-    for (const player of [gw.p1, gw.p2]) {
-      if (gw.fury[player.id] < 100) continue;
-      const p = poses.pose(player.tors, alpha), winding = gw.windingSuper(player.id);
-      list.push({ x: p.x, y: p.y + 20, reach: 200, strength: winding !== null ? 0.8 + winding : 0.5 * flicker(seconds, 7), color: FIRE[fuelOf(player.id)] });
     }
     return list.slice(0, 8);
   }
@@ -481,27 +463,18 @@ export class HellfireRenderer {
     }
     if (attract) { this.particles.drawHeat(ctx); return; }
 
-    for (const player of players) {
-      const full = gw.fury[player.id] >= 100 && gw.blastAge < 0;
-      if (full) {
-        const fuel = fuelOf(player.id), wind = gw.windingSuper(player.id) ?? 0;
-        for (const body of player.bodies) { const p = poses.pose(body, alpha); burn(ctx, fuel, p.x, p.y - 4, 21 + 13 * wind, 0.34 + 0.3 * wind); }
-      }
-    }
     this.particles.drawHeat(ctx);
-    if (gw.blastAge < 0 || gw.blastAge > 6) {
-      // Erasing on the opaque field leaves zero fuel under the exact sprite silhouettes.
-      ctx.globalAlpha = 1;
-      ctx.globalCompositeOperation = 'destination-out';
-      drawAthletes(ctx, players, poses, alpha);
-      ctx.globalCompositeOperation = 'lighter';
-    }
-
     this.drawTrail(ctx);
     for (const p of this.ghostTrails) { const k = 1 - (seconds - p.at) / 0.3; burn(ctx, 'ghost', p.x, p.y, 13 + 17 * k, 0.45 * k); }
     for (const player of players) { this.drawFlipArc(ctx, gw, player, poses, alpha); this.drawCharge(ctx, gw, player, poses, ball, alpha); }
     if (!gw.ballGone) this.drawBallHeat(ctx, gw, ball, alpha);
     for (const e of gw.executers) if (!e.dead && e.variant.id === 'comet') { const p = poses.pose(e.body, alpha); burn(ctx, 'hell', p.x, p.y - 14, 34, 0.42); }
+
+    // Keep every fire effect behind the player silhouettes, including point blasts.
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'destination-out';
+    drawAthletes(ctx, players, poses, alpha);
+    ctx.globalCompositeOperation = 'lighter';
   }
 
   /** One tapering ribbon of fire along the ball's real path. */
